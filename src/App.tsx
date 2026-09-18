@@ -24,6 +24,7 @@ import {
   Building2,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Circle,
   CircleHelp,
@@ -166,6 +167,15 @@ function Stepper({ steps, idx }: { steps: string[]; idx: number }) {
 }
 
 const COMPANY = '华盛装备制造集团'
+
+/* 每次点击「查看图纸」随机生成一个唯一图纸号，形如 DWG-2024-GE-0342。 */
+function randomDrawingCode(): string {
+  const letters = 'ABCDEFGHJKLMNPRSTUVWXYZ'
+  const a = letters[Math.floor(Math.random() * letters.length)]
+  const b = letters[Math.floor(Math.random() * letters.length)]
+  const num = String(Math.floor(Math.random() * 10000)).padStart(4, '0')
+  return `DWG-2024-${a}${b}-${num}`
+}
 
 /* 跟随本机系统时间，格式 YYYY-MM-DD HH:mm */
 function fmtNow(): string {
@@ -645,6 +655,14 @@ function AppContent() {
 
         <main className="min-w-0 flex-1 overflow-y-auto p-2xl">
           <div className="mx-auto flex max-w-7xl flex-col gap-2xl">
+            {['design', 'dataAgent', 'changeAgent', 'askAgent', 'customerAgent', 'bidAgent', 'commAgent', 'qualityAgent'].includes(view) && (
+              <button
+                onClick={() => setView('agents')}
+                className="-mb-lg flex w-fit items-center gap-xs text-label-sm text-text-tertiary transition-colors hover:text-text-primary"
+              >
+                <ChevronLeft size={16} /> 智能体中心
+              </button>
+            )}
             <header className="flex flex-wrap items-end justify-between gap-lg">
               <div>
                 <div className="text-title text-text-primary">{pageTitle[0]}</div>
@@ -668,7 +686,7 @@ function AppContent() {
               <DesignAgent onApply={() => setConfirmOpen(true)} onSubmitTask={() => setView('dataAgent')} />
             )}
             {view === 'dataAgent' && <DataAgent onGoChange={() => setView('changeAgent')} />}
-            {view === 'changeAgent' && <ChangeAgent onDone={() => setView('dashboard')} />}
+            {view === 'changeAgent' && <ChangeAgent onDone={() => setView('tasks')} />}
             {view === 'askAgent' && <AskAgent />}
             {view === 'customerAgent' && <CustomerAgent onComm={() => setView('commAgent')} />}
             {view === 'bidAgent' && <BidAgent />}
@@ -1257,6 +1275,7 @@ const historyPlans: HistoryPlan[] = [
 ]
 
 function DesignAgent({ onApply, onSubmitTask }: { onApply: () => void; onSubmitTask: () => void }) {
+  const toast = useToast()
   const searchSteps = ['解析设计需求', '检索企业历史图纸知识库', '参数规则过滤', '相似度匹配', '生成推荐结果']
   const [query, setQuery] = useState('查找设计压力2.5MPa、DN200、天然气介质、304材质的历史相似设备图纸。')
   const [phase, setPhase] = useState<'input' | 'results' | 'compare'>('input')
@@ -1347,7 +1366,13 @@ function DesignAgent({ onApply, onSubmitTask }: { onApply: () => void; onSubmitT
                         </div>
                       </div>
                       <div className="mt-lg flex items-center gap-md">
-                        <Button variant="subtle" size="small">查看图纸</Button>
+                        <Button
+                          variant="subtle"
+                          size="small"
+                          onClick={() => toast({ title: `已打开图纸 ${randomDrawingCode()}`, tone: 'info' })}
+                        >
+                          查看图纸
+                        </Button>
                         <Button
                           variant="neutral"
                           size="small"
@@ -1624,7 +1649,12 @@ function DataAgent({ onGoChange }: { onGoChange: () => void }) {
                 </div>
                 {phase === 'result' && (
                   <div className="mt-lg flex items-center gap-md">
-                    <Button variant="neutral">查看差异</Button>
+                    <Button
+                      variant="neutral"
+                      onClick={() => toast({ title: '换热效率差异：历史 88.2% vs 当前 86.4%，需人工确认', tone: 'warning' })}
+                    >
+                      查看差异
+                    </Button>
                     <Button variant="primary" iconStart={<ShieldCheck size={16} />} onClick={() => setConfirmOpen(true)}>
                       确认写入 PLM
                     </Button>
@@ -1711,6 +1741,7 @@ type ImpactNode = {
 }
 
 function ChangeAgent({ onDone }: { onDone: () => void }) {
+  const toast = useToast()
   const analysisSteps = ['读取工程变更单 EC-20260821-003', '解析变更对象', '关联 BOM', '分析库存', '分析在制品', '分析采购订单', '分析生产计划']
   const [phase, setPhase] = useState<'trigger' | 'result' | 'done'>('trigger')
   const [node, setNode] = useState<string | null>(null)
@@ -1854,35 +1885,49 @@ function ChangeAgent({ onDone }: { onDone: () => void }) {
             </div>
           </div>
 
-          {phase === 'result' ? (
-            <div className="flex flex-wrap items-center gap-md">
-              <Button variant="primary" iconStart={<Send size={16} />} onClick={() => setPhase('done')}>
-                通知相关人员
-              </Button>
-              <Button variant="neutral" iconStart={<FileText size={16} />}>
-                生成变更影响报告
-              </Button>
-              <Button variant="neutral" iconStart={<ShieldCheck size={16} />}>
-                确认风险处置
-              </Button>
-            </div>
-          ) : (
-            <div className="rounded-corner-lg bg-surface-bg p-xl">
+          <div className="flex flex-wrap items-center gap-md">
+            <Button
+              variant="primary"
+              iconStart={<Send size={16} />}
+              onClick={() => {
+                setPhase('done')
+                toast({ title: '已通知相关人员', desc: '研发 · 采购 · 生产 · 项目经理已收到变更提醒', tone: 'success' })
+              }}
+            >
+              通知相关人员
+            </Button>
+            <Button
+              variant="neutral"
+              iconStart={<FileText size={16} />}
+              onClick={() => toast({ title: '变更影响报告已生成', desc: 'EC-20260821-003 影响分析报告.pdf · 已归档知识库', tone: 'info' })}
+            >
+              生成变更影响报告
+            </Button>
+            <Button
+              variant="neutral"
+              iconStart={<ShieldCheck size={16} />}
+              onClick={() => toast({ title: '风险处置已确认', desc: '2 项高风险任务已冻结，待人工复核', tone: 'warning' })}
+            >
+              确认风险处置
+            </Button>
+          </div>
+
+          {phase === 'done' && (
+            <div className="rounded-corner-lg bg-surface-bg p-lg">
               <div className="flex items-center gap-md text-label text-success">
-                <CheckCircle2 size={18} /> 工程变更已完成影响分析
+                <CheckCircle2 size={16} /> 工程变更已完成影响分析
               </div>
-              <div className="mt-md flex flex-col gap-xs text-label-sm text-text-secondary">
+              <div className="mt-sm flex flex-col gap-xs text-label-sm text-text-secondary">
                 <span>7 项影响已通知研发、采购、生产与项目经理</span>
                 <span>2 项高风险任务待人工确认</span>
-                <span className="text-brand-primary">从「事后纠错」变成「事前预警」</span>
               </div>
-              <div className="mt-lg flex flex-wrap gap-md">
+              <div className="mt-md flex flex-wrap gap-sm">
                 {['研发', '采购', '生产', '项目经理'].map((r) => (
                   <Badge key={r} label={`已通知 ${r}`} variant="success" />
                 ))}
               </div>
-              <Button className="mt-lg" variant="primary" iconEnd={<ArrowRight size={16} />} onClick={onDone}>
-                返回工作台
+              <Button className="mt-md" variant="neutral" size="small" iconEnd={<ArrowRight size={16} />} onClick={onDone}>
+                查看任务记录
               </Button>
             </div>
           )}
@@ -1942,7 +1987,7 @@ const askOutput = [1120, 900, 1180, 1320, 1290, 1560, 1520, 1680] // 产量趋�
 const askSales = [820, 640, 900, 1080, 1050, 1240, 1300, 1360] // 销售额趋势
 const askBars = [1120, 900, 1420, 1580, 1480, 1780, 1700, 1960] // 各产品线销售额对比
 const askLines: [string, string, string, string, string][] = [
-  ['调压设备', '486', '¥ 6,842 万', '27.4%', '103%'],
+  ['调压设备', '486', '¥ 6,842 万', '27.4%', '99%'],
   ['计量橇装', '372', '¥ 5,120 万', '24.8%', '96%'],
   ['换热设备', '298', '¥ 4,336 万', '25.6%', '91%'],
   ['储配设备', '204', '¥ 2,902 万', '26.0%', '88%'],
@@ -2115,7 +2160,7 @@ function AskAgent() {
               </div>
             </div>
             <div className="mt-lg rounded-corner-md bg-bg-faint p-lg text-label-sm text-text-secondary">
-              <span className="text-text-primary">数据解释：</span>8 月总产量 1,360 台，同比 +15.3%；销售额 ¥1.92 亿，同比 +13.6%；综合毛利率 26.1%，环比 +1.4pp；预算完成率 96.4%，已达标。调压设备毛利率最高（27.4%）且预算超额完成（103%）。
+              <span className="text-text-primary">数据解释：</span>8 月总产量 1,360 台，同比 +15.3%；销售额 ¥1.92 亿，同比 +13.6%；综合毛利率 26.1%，环比 +1.4pp；预算完成率 96.4%，已达标。调压设备毛利率最高（27.4%）且预算接近完成（99%）。
             </div>
           </Panel>
         </>
