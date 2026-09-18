@@ -994,7 +994,7 @@ function Dashboard({ onNav, onMessages }: { onNav: (v: View) => void; onMessages
     ['图纸智能检索', '已完成', 'success', 'TK-20260821-1042 · 图纸设计智能体 · 已找到 5 个相似历史方案', 100, 'design'],
     ['技术协议参数提取', '处理中', 'warning', 'TK-20260821-1039 · 设计数据智能体 · 正在解析技术协议，共识别 42 项参数', 62, 'dataAgent'],
     ['工程变更影响分析', '待确认', 'default', 'TK-20260821-1036 · 工程变更智能体 · 发现 7 项下游影响，2 项高风险', 100, 'changeAgent'],
-    ['客户邮件回复', '已完成', 'success', 'TK-20260821-1031 · 客户沟通智能体 · 英文邮件草稿已生成', 100, 'agents'],
+    ['客户邮件回复', '已完成', 'success', 'TK-20260821-1031 · 客户沟通智能体 · 英文邮件草稿已生成', 100, 'tasks'],
   ]
   const live: [string, string, string][] = [
     ['已完成技术协议解析', '今天 14:32', 'bg-success'],
@@ -1956,7 +1956,114 @@ function DataCenter() {
   )
 }
 
+type TaskTone = 'success' | 'warning' | 'danger' | 'default'
+type TaskRow = {
+  id: string
+  name: string
+  agent: string
+  owner: string
+  time: string
+  tone: TaskTone
+  result: string
+  review: string
+  timeline: [string, string, 'start' | 'proc' | 'ok' | 'wait' | 'err'][]
+}
+
+const taskRows: TaskRow[] = [
+  {
+    id: 'TK-20260821-1042', name: '查找 DN200/2.5MPa 天然气历史相似图纸', agent: '图纸设计智能体', owner: '王工', time: '15:31', tone: 'success', result: '5 个相似方案 · 最高匹配 96%', review: '已确认',
+    timeline: [
+      ['15:31', '用户提交任务', 'start'],
+      ['15:31', 'AI 识别设计需求（DN200 / 2.5MPa / 天然气 / 304）', 'proc'],
+      ['15:32', '检索企业历史图纸知识库（126,832 份）', 'proc'],
+      ['15:32', '查询 PLM 产品结构数据', 'proc'],
+      ['15:33', '参数规则过滤 + 相似度匹配', 'proc'],
+      ['15:34', '生成 Top5 推荐结果', 'ok'],
+      ['15:34', '等待人工审核', 'wait'],
+      ['15:35', '人工确认（王工）', 'ok'],
+      ['15:35', '任务完成', 'ok'],
+    ],
+  },
+  {
+    id: 'TK-20260821-1039', name: '换热计算报告参数提取', agent: '设计数据智能体', owner: '王工', time: '15:22', tone: 'default', result: '已识别 42 项参数', review: '—',
+    timeline: [
+      ['15:22', '用户上传换热计算报告', 'start'],
+      ['15:22', 'AI 解析 HTRI 报告', 'proc'],
+      ['15:23', '已识别 42 项参数', 'proc'],
+      ['15:24', '与技术协议进行一致性校验中…', 'wait'],
+    ],
+  },
+  {
+    id: 'TK-20260821-1036', name: '设计压力 1.6→2.5MPa 变更影响分析', agent: '工程变更智能体', owner: '王工', time: '15:08', tone: 'warning', result: '7 项影响 · 2 项高风险', review: '待王工确认',
+    timeline: [
+      ['15:08', '读取工程变更单 EC-20260821-003', 'start'],
+      ['15:08', '关联 BOM / 库存 / 采购 / 在制品', 'proc'],
+      ['15:09', '生成影响分析（7 项影响）', 'ok'],
+      ['15:10', '发现 2 项高风险', 'err'],
+      ['15:10', '等待王工确认', 'wait'],
+    ],
+  },
+  {
+    id: 'TK-20260821-1031', name: '华东燃气交期确认邮件生成', agent: '客户沟通智能体', owner: '李敏', time: '14:56', tone: 'success', result: '英文邮件草稿已生成', review: '已发送',
+    timeline: [
+      ['14:56', '接收交期确认需求', 'start'],
+      ['14:56', '读取 PLM 参数与订单进度', 'proc'],
+      ['14:57', '生成英文邮件草稿', 'ok'],
+      ['14:58', '人工确认发送', 'ok'],
+      ['14:58', '邮件已发送', 'ok'],
+    ],
+  },
+  {
+    id: 'TK-20260821-1028', name: '8 月产品线经营数据分析', agent: '企业问数智能体', owner: '赵总', time: '14:30', tone: 'success', result: '含 4 产品线毛利/预算完成率', review: '已确认',
+    timeline: [
+      ['14:30', '用户提交经营分析请求', 'start'],
+      ['14:30', '联动 ERP / MES / 财务数据', 'proc'],
+      ['14:31', '计算 4 产品线毛利 / 预算完成率', 'proc'],
+      ['14:32', '生成分析报告', 'ok'],
+      ['14:32', '人工确认', 'ok'],
+    ],
+  },
+  {
+    id: 'TK-20260821-1024', name: 'SN202608210038 质量追溯', agent: '质量追溯智能体', owner: '陈工', time: '13:42', tone: 'danger', result: '关联异常批次 LOT-0819-07', review: '已冻结',
+    timeline: [
+      ['13:42', '检测到检验数据异常', 'start'],
+      ['13:42', '追溯批次 LOT-0819-07', 'proc'],
+      ['13:43', '关联工序与原料批次', 'proc'],
+      ['13:43', '系统自动冻结批次', 'err'],
+      ['13:44', '通知质量工程师复核', 'wait'],
+    ],
+  },
+  {
+    id: 'TK-20260821-1019', name: '燃气设备采购项目招标文件解析', agent: '招投标智能体', owner: '孙经理', time: '13:20', tone: 'warning', result: '2 项技术响应风险待确认', review: '待人工确认',
+    timeline: [
+      ['13:20', '上传招标文件', 'start'],
+      ['13:20', '解析资格 / 评分 / 技术参数', 'proc'],
+      ['13:21', '识别 2 项技术响应风险', 'err'],
+      ['13:21', '等待人工确认', 'wait'],
+    ],
+  },
+  {
+    id: 'TK-20260821-1005', name: '客户价值评估 - 华东燃气集团', agent: '客户经营智能体', owner: '赵总', time: '11:48', tone: 'success', result: '综合价值 A 级', review: '已确认',
+    timeline: [
+      ['11:48', '提交客户价值评估', 'start'],
+      ['11:48', '综合合同 / 毛利 / 回款 / 订单频次', 'proc'],
+      ['11:49', '评估综合价值 A 级', 'ok'],
+      ['11:49', '人工确认', 'ok'],
+    ],
+  },
+  {
+    id: 'TK-20260820-0987', name: '调压柜图纸复用方案生成', agent: '图纸设计智能体', owner: '周工', time: '昨天 16:20', tone: 'danger', result: '壁厚校核不通过', review: '已驳回 · 需重算',
+    timeline: [
+      ['16:20', '提交图纸复用方案', 'start'],
+      ['16:21', 'AI 生成复用方案', 'proc'],
+      ['16:22', '壁厚校核不通过', 'err'],
+      ['16:23', '人工驳回 · 需重算', 'err'],
+    ],
+  },
+]
+
 function Tasks() {
+  const statusText: Record<TaskTone, string> = { success: '已完成', warning: '待审核', danger: '异常', default: '运行中' }
   const filters: [string, number][] = [
     ['全部', 9],
     ['运行中', 1],
@@ -1966,17 +2073,21 @@ function Tasks() {
     ['已驳回', 1],
   ]
   const [active, setActive] = useState('全部')
-  const rows: [string, string, string, string, string, 'success' | 'warning' | 'danger' | 'default', string][] = [
-    ['TK-20260821-1042', '查找 DN200/2.5MPa 天然气设备图纸', '图纸设计智能体', '王工', '15:31', 'success', '5 个相似方案 · 最高匹配 96%'],
-    ['TK-20260821-1039', '换热计算报告参数提取', '设计数据智能体', '王工', '15:22', 'default', '已识别 42 项参数'],
-    ['TK-20260821-1036', '设计压力 1.6→2.5MPa 变更影响', '工程变更智能体', '王工', '15:08', 'warning', '7 项影响 · 2 项高风险'],
-    ['TK-20260821-1031', '华东燃气交期确认邮件生成', '客户沟通智能体', '李敏', '14:56', 'success', '英文邮件草稿已生成'],
-    ['TK-20260821-1028', '8 月产品线经营数据分析', '企业问数智能体', '赵总', '14:30', 'success', '含 4 产品线毛利/预算完成率'],
-    ['TK-20260821-1024', 'SN202608210038 质量追溯', '质量追溯智能体', '陈工', '13:42', 'danger', '关联异常批次 LOT-0819-07'],
-    ['TK-20260821-1019', '燃气设备采购项目招标文件解析', '招投标智能体', '孙经理', '13:20', 'warning', '2 项技术响应风险待确认'],
-  ]
-  const statusText: Record<string, string> = { success: '已完成', warning: '待审核', danger: '异常', default: '运行中' }
-  const filtered = rows.filter((r) => active === '全部' || statusText[r[5]] === active)
+  const [detail, setDetail] = useState<TaskRow | null>(null)
+  // 「异常」筛选含被系统冻结的异常，「已驳回」为人工驳回的方案。
+  const matches = (r: TaskRow) => {
+    if (active === '全部') return true
+    if (active === '已驳回') return r.review.includes('驳回')
+    if (active === '异常') return r.tone === 'danger' && !r.review.includes('驳回')
+    return statusText[r.tone] === active
+  }
+  const filtered = taskRows.filter(matches)
+
+  const dotBg: Record<string, string> = { start: 'bg-text-tertiary', proc: 'bg-brand-primary', ok: 'bg-success', wait: 'bg-warning', err: 'bg-danger' }
+  const dotText: Record<string, string> = { start: 'text-text-secondary', proc: 'text-brand-primary', ok: 'text-success', wait: 'text-warning', err: 'text-danger' }
+
+  const cols = 'grid grid-cols-[1.2fr_1.7fr_1.1fr_0.6fr_0.8fr_0.9fr_1.4fr_1fr_0.6fr]'
+
   return (
     <div className="flex flex-col gap-xl">
       <div className="flex flex-wrap gap-md">
@@ -1993,38 +2104,88 @@ function Tasks() {
           </button>
         ))}
       </div>
-      <div className="overflow-hidden rounded-corner-lg bg-surface-bg">
-        <div className="grid grid-cols-[1.2fr_1.6fr_1.2fr_0.7fr_0.7fr_0.9fr_1.5fr] gap-lg border-b border-border-primary px-xl py-lg text-video-title text-text-tertiary">
-          <span>任务编号</span>
-          <span>任务名称</span>
-          <span>所属智能体</span>
-          <span>发起人</span>
-          <span>开始时间</span>
-          <span>状态</span>
-          <span>AI 处理结果</span>
-        </div>
-        {filtered.map((r) => (
-          <div
-            key={r[0]}
-            className="grid grid-cols-[1.2fr_1.6fr_1.2fr_0.7fr_0.7fr_0.9fr_1.5fr] items-center gap-lg px-xl py-lg text-label-sm hover:bg-bg-hover"
-          >
-            <span className="font-data text-brand-primary">{r[0]}</span>
-            <span className="truncate text-text-primary">{r[1]}</span>
-            <span className="truncate text-text-secondary">{r[2]}</span>
-            <span className="text-text-secondary">{r[3]}</span>
-            <span className="text-text-tertiary">{r[4]}</span>
-            <span>
-              <Status label={statusText[r[5]]} tone={r[5]} />
-            </span>
-            <span className="flex items-center justify-between gap-md">
-              <span className="truncate text-text-secondary">{r[6]}</span>
-              <Button variant="subtle" size="small">
-                详情
-              </Button>
-            </span>
+      <div className="overflow-x-auto rounded-corner-lg bg-surface-bg">
+        <div className="min-w-[960px]">
+          <div className={`${cols} gap-lg border-b border-border-primary px-xl py-lg text-video-title text-text-tertiary`}>
+            <span>任务编号</span>
+            <span>任务名称</span>
+            <span>所属智能体</span>
+            <span>发起人</span>
+            <span>开始时间</span>
+            <span>状态</span>
+            <span>AI 处理结果</span>
+            <span>人工审核</span>
+            <span className="text-right">操作</span>
           </div>
-        ))}
+          {filtered.map((r) => (
+            <div key={r.id} className={`${cols} items-center gap-lg px-xl py-lg text-label-sm hover:bg-bg-hover`}>
+              <span className="font-data text-brand-primary">{r.id}</span>
+              <span className="truncate text-text-primary">{r.name}</span>
+              <span className="truncate text-text-secondary">{r.agent}</span>
+              <span className="text-text-secondary">{r.owner}</span>
+              <span className="text-text-tertiary">{r.time}</span>
+              <span>
+                <Status label={statusText[r.tone]} tone={r.tone} />
+              </span>
+              <span className="truncate text-text-secondary">{r.result}</span>
+              <span className={`truncate ${r.review.includes('驳回') ? 'text-danger' : r.review.includes('待') ? 'text-warning' : 'text-text-secondary'}`}>
+                {r.review}
+              </span>
+              <span className="flex justify-end">
+                <Button variant="subtle" size="small" onClick={() => setDetail(r)}>
+                  详情
+                </Button>
+              </span>
+            </div>
+          ))}
+        </div>
       </div>
+
+      {/* AI 执行记录时间线（模仿图2） */}
+      <Modal
+        isOpen={!!detail}
+        onClose={() => setDetail(null)}
+        title="AI 执行记录"
+        size="medium"
+        footer={
+          <Button variant="neutral" onClick={() => setDetail(null)}>
+            关闭
+          </Button>
+        }
+      >
+        {detail && (
+          <div className="flex flex-col gap-xl">
+            <div className="rounded-corner-md border border-border-primary bg-bg-faint p-lg">
+              <div className="flex items-start justify-between gap-lg">
+                <div className="text-heading text-text-primary">{detail.name}</div>
+                <Status label={statusText[detail.tone]} tone={detail.tone} />
+              </div>
+              <div className="mt-md flex flex-wrap gap-x-xl gap-y-xs text-label-sm text-text-secondary">
+                <span>编号 <span className="font-data text-text-primary">{detail.id}</span></span>
+                <span>{detail.agent}</span>
+                <span>发起人 {detail.owner}</span>
+              </div>
+            </div>
+            <ol className="flex flex-col">
+              {detail.timeline.map(([time, label, tone], i) => {
+                const last = i === detail.timeline.length - 1
+                return (
+                  <li key={`${time}-${label}`} className="flex gap-lg">
+                    <div className="flex flex-col items-center pt-1">
+                      <span className={`size-2.5 shrink-0 rounded-corner-full ${dotBg[tone]}`} />
+                      {!last && <span className="my-xs w-px flex-1 bg-border-primary" />}
+                    </div>
+                    <div className={`flex gap-lg pb-lg ${last ? 'pb-0' : ''}`}>
+                      <span className="font-data text-label-sm text-text-tertiary">{time}</span>
+                      <span className={`text-label-sm ${dotText[tone]}`}>{label}</span>
+                    </div>
+                  </li>
+                )
+              })}
+            </ol>
+          </div>
+        )}
+      </Modal>
     </div>
   )
 }
