@@ -7,8 +7,6 @@ import {
   IconButton,
   InputField,
   Modal,
-  SidebarButton,
-  SidebarNavigation,
   ThemeProvider,
   Tooltip,
   useTheme,
@@ -21,35 +19,187 @@ import {
   BookOpen,
   Bot,
   CheckCircle2,
+  ChevronDown,
+  Circle,
   CircleHelp,
   Clock3,
+  Cpu,
   Database,
   FileSearch,
+  FileText,
   FolderKanban,
   Home,
   LayoutGrid,
+  ListChecks,
+  LogOut,
+  Network,
   Search,
   Settings,
   ShieldCheck,
   Sparkles,
-  Users,
+  Workflow,
 } from 'lucide-react'
 
-type View = 'login' | 'dashboard' | 'agents' | 'design' | 'knowledge' | 'tasks' | 'settings'
+type View =
+  | 'login'
+  | 'dashboard'
+  | 'agents'
+  | 'design'
+  | 'knowledge'
+  | 'data'
+  | 'tasks'
+  | 'permissions'
+  | 'settings'
+
+const COMPANY = '华盛装备制造集团'
 
 const agents = [
-  ['图纸设计智能体', '历史方案检索、参数对比与设计建议', '36 次'],
-  ['企业问数智能体', '联动 ERP、MES 与财务系统分析经营数据', '28 次'],
-  ['招投标智能体', '识别技术参数、评分项与响应风险', '17 次'],
-  ['客户沟通智能体', '生成基于业务数据的专业客户回复', '22 次'],
-  ['设计数据智能体', '自动解析计算报告并校验 PLM 属性', '19 次'],
-  ['工程变更智能体', '分析 BOM、库存、在制品和采购影响', '14 次'],
-  ['质量追溯智能体', '贯通批次、工序、检验与出库记录', '11 次'],
-  ['客户经营智能体', '评估客户价值并预测采购机会', '8 次'],
+  ['图纸设计智能体', '基于历史 CAD 图纸与设计规范，检索并复用相似设计方案', '36', '研发中心', 'PLM'],
+  ['设计数据智能体', '解析专业计算报告，提取参数并与技术协议一致性校验后回写 PLM', '28', '研发中心', 'PLM · 技术协议库'],
+  ['工程变更智能体', '关联 BOM/库存/采购/在制品，预警工程变更的下游业务影响', '19', '研发中心', 'PLM · ERP · MES · WMS'],
+  ['企业问数智能体', '自然语言查询经营数据，联动 ERP/MES/财务系统生成分析', '214', '经营管理部', 'ERP · MES · 财务'],
+  ['客户经营智能体', '综合合同、毛利、回款、订单频次评估客户价值并预测机会', '17', '市场营销部', 'CRM · ERP'],
+  ['招投标智能体', '识别资格、评分、技术参数与废标风险，辅助商务/技术标编制', '31', '市场营销部', '投标知识库'],
+  ['客户沟通智能体', '基于 PLM 参数与订单进度生成专业客户回复', '22', '市场营销部', 'PLM · ERP · CRM'],
+  ['质量追溯智能体', '贯通原料批次、工序、检验与出库，异常自动冻结', '11', '质量管理部', 'MES · WMS'],
 ]
 
-function Status({ label, tone = 'success' }: { label: string; tone?: 'success' | 'warning' | 'danger' }) {
-  return <Badge label={label} variant={tone === 'success' ? 'success' : tone === 'warning' ? 'warning' : 'danger'} />
+const agentGroups: { group: string; accent: string; range: [number, number] }[] = [
+  { group: '研发设计', accent: 'bg-brand-primary', range: [0, 3] },
+  { group: '经营管理', accent: 'bg-success', range: [3, 5] },
+  { group: '商务协同', accent: 'bg-warning', range: [5, 7] },
+  { group: '质量管理', accent: 'bg-danger', range: [7, 8] },
+]
+
+type FlowStep = { label: string; status: 'done' | 'active' | 'wait' }
+type Message = {
+  id: string
+  title: string
+  time: string
+  tone: 'success' | 'warning' | 'danger'
+  summary: string
+  flow: FlowStep[]
+}
+
+const messages: Message[] = [
+  {
+    id: 'EC-20260821-003',
+    title: '工程变更影响分析待确认',
+    time: '今天 14:28',
+    tone: 'warning',
+    summary: '设计压力 1.6MPa → 2.5MPa，发现 7 项下游影响，其中 2 项高风险待人工确认。',
+    flow: [
+      { label: '读取工程变更单 EC-20260821-003', status: 'done' },
+      { label: '解析变更对象与设计参数', status: 'done' },
+      { label: '关联 BOM / 库存 / 采购 / 在制品', status: 'done' },
+      { label: '生成影响分析（7 项影响）', status: 'done' },
+      { label: '通知研发 / 采购 / 生产 / 项目经理', status: 'done' },
+      { label: '2 项高风险任务待人工确认', status: 'active' },
+    ],
+  },
+  {
+    id: 'LOT-0819-07',
+    title: '质量异常批次已自动冻结',
+    time: '今天 13:42',
+    tone: 'danger',
+    summary: '批次 LOT-0819-07 检验不合格，系统已冻结并禁止领用/发货。',
+    flow: [
+      { label: '检测到检验数据异常', status: 'done' },
+      { label: '关联批次 LOT-0819-07 与工序记录', status: 'done' },
+      { label: '追溯原材料批次与入库记录', status: 'done' },
+      { label: '系统自动冻结批次', status: 'done' },
+      { label: '禁止生产领用 / 发货', status: 'done' },
+      { label: '已通知质量工程师复核', status: 'active' },
+    ],
+  },
+  {
+    id: 'PLM-20260821-042',
+    title: '设计数据已写入 PLM',
+    time: '今天 11:20',
+    tone: 'success',
+    summary: 'HTRI 换热计算报告识别 42 项参数，经人工确认后同步至 PLM 产品属性。',
+    flow: [
+      { label: '上传 设备换热计算报告_HTRI.pdf', status: 'done' },
+      { label: 'AI 解析报告，识别 42 项参数', status: 'done' },
+      { label: '与技术协议一致性校验', status: 'done' },
+      { label: '王工人工确认写入', status: 'done' },
+      { label: 'PLM 同步成功 · 15:42', status: 'done' },
+    ],
+  },
+  {
+    id: 'SYNC-ERP-1415',
+    title: 'ERP 数据同步完成',
+    time: '今天 14:15',
+    tone: 'success',
+    summary: '经营数据实时同步完成，企业问数智能体数据源已更新。',
+    flow: [
+      { label: '触发定时同步任务', status: 'done' },
+      { label: '抽取 ERP 订单 / 财务数据', status: 'done' },
+      { label: '数据校验与去重', status: 'done' },
+      { label: '写入数据中心', status: 'done' },
+      { label: '同步完成', status: 'done' },
+    ],
+  },
+]
+
+const compliance: { title: string; desc: string }[] = [
+  {
+    title: 'TSG 特种设备安全技术规范',
+    desc: '承压类设备的设计、制造须持有相应许可，设计文件按 TSG 21 等规范审查与存档。',
+  },
+  {
+    title: 'GB 150 / GB/T 151 设计规范符合性',
+    desc: '钢制压力容器与换热器的壁厚、许用应力、法兰等级须通过规则校验后方可放行。',
+  },
+  {
+    title: '网络安全等级保护 2.0（等保三级）',
+    desc: '生产环境系统与业务数据须满足等保三级要求，访问留痕、加密传输、定期测评。',
+  },
+  {
+    title: 'ISO 9001 质量管理体系',
+    desc: '全过程质量追溯：原料批次、工序、检验、出库可追可查，异常批次自动冻结。',
+  },
+  {
+    title: '设计数据变更留痕与电子签审',
+    desc: '图纸、技术协议、PLM 参数的每次变更均需电子签审并保留可审计的执行记录。',
+  },
+  {
+    title: '数据分级授权与最小权限原则',
+    desc: '研发、质量、经营数据按角色隔离授权，AI 仅在授权范围内检索，杜绝越权访问。',
+  },
+]
+
+function Status({ label, tone = 'success' }: { label: string; tone?: 'success' | 'warning' | 'danger' | 'default' }) {
+  return <Badge label={label} variant={tone} />
+}
+
+/* Custom nav row: SidebarNavigation is a fixed 60px icon-only rail and cannot render the
+   text labels + GPU footer this enterprise layout requires, so the labeled rail is built
+   from kit tokens instead. */
+function NavItem({ icon: Icon, label, active, onClick }: { icon: typeof Home; label: string; active: boolean; onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      className={`flex w-full items-center gap-lg rounded-corner-md px-lg py-md text-label-sm transition-colors ${
+        active ? 'bg-brand-secondary text-brand-primary' : 'text-text-secondary hover:bg-bg-hover hover:text-text-primary'
+      }`}
+    >
+      <Icon size={18} strokeWidth={1.75} />
+      {label}
+    </button>
+  )
+}
+
+function StatusPill({ label, value, tone }: { label: string; value: string; tone: string }) {
+  return (
+    <div className="flex items-center gap-md">
+      <span className={`size-1.5 rounded-corner-full ${tone}`} />
+      <div className="flex flex-col leading-tight">
+        <span className="text-video-title text-text-tertiary">{label}</span>
+        <span className="text-label-sm text-text-primary">{value}</span>
+      </div>
+    </div>
+  )
 }
 
 function AppContent() {
@@ -59,75 +209,1004 @@ function AppContent() {
   const [searched, setSearched] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [notice, setNotice] = useState('')
+  const [msgOpen, setMsgOpen] = useState(false)
+  const [helpOpen, setHelpOpen] = useState(false)
+  const [activeMsg, setActiveMsg] = useState(messages[0].id)
 
-  useEffect(() => { setTheme('dark') }, [setTheme])
+  useEffect(() => {
+    setTheme('dark')
+  }, [setTheme])
 
-  const pageTitle = useMemo(() => ({
-    dashboard: ['企业AI智能化工作台', '让 AI 进入研发、生产、质量、客户与经营管理全过程'],
-    agents: ['智能体中心', '基于企业知识、业务数据和业务规则，为不同岗位提供 AI 工作能力'],
-    design: ['图纸设计智能体', '连接历史 CAD 图纸、技术协议、设计规范与 PLM 数据'],
-    knowledge: ['企业知识库', '7 类已治理知识资产，持续服务业务智能体'],
-    tasks: ['我的任务', '查看 AI 执行记录、人工审核与处置结果'],
-    settings: ['设置', '应用管理与系统管理'],
-  } as const)[view as Exclude<View, 'login'>], [view])
+  const nav: { id: View; icon: typeof Home; label: string }[] = [
+    { id: 'dashboard', icon: Home, label: '首页工作台' },
+    { id: 'agents', icon: LayoutGrid, label: '智能体中心' },
+    { id: 'tasks', icon: FolderKanban, label: '我的任务' },
+    { id: 'knowledge', icon: BookOpen, label: '企业知识库' },
+    { id: 'data', icon: Database, label: '数据中心' },
+    { id: 'permissions', icon: ShieldCheck, label: '权限管理' },
+    { id: 'settings', icon: Settings, label: '设置' },
+  ]
+
+  const pageTitle = useMemo(
+    () =>
+      ({
+        dashboard: ['企业AI智能化工作台', '让 AI 进入研发、生产、质量、客户与经营管理全过程'],
+        agents: ['智能体中心', '基于企业知识、业务数据和业务规则，为不同岗位提供 AI 工作能力'],
+        design: ['图纸设计智能体', '连接历史 CAD 图纸、技术协议、设计规范与 PLM 数据'],
+        knowledge: ['企业知识库', '统一管理企业知识资产，为智能体提供检索与推理依据'],
+        data: ['数据中心', '统一接入 ERP / PLM / MES / WMS / CRM 业务数据'],
+        tasks: ['我的任务', '所有由智能体执行的 AI 任务与人工审核记录'],
+        permissions: ['权限管理', '贯穿用户、智能体、知识库、数据与操作五个层面的授权'],
+        settings: ['设置', '应用管理与系统管理'],
+      }) as const,
+    [],
+  )[view as Exclude<View, 'login'>]
 
   if (view === 'login') return <Login onLogin={() => setView('dashboard')} />
 
   return (
-    <div className="flex h-screen overflow-hidden bg-brand-tertiary font-sans">
-      <SidebarNavigation footer={<><SidebarButton aria-label="设置" onClick={() => setView('settings')} icon={<Settings className="size-full" strokeWidth={1.5} />} active={view === 'settings'} /><Avatar type="initial" initials="王" size="medium" shape="circle" /></>}>
-        <SidebarButton aria-label="工作台" onClick={() => setView('dashboard')} icon={<Home className="size-full" strokeWidth={1.5} />} active={view === 'dashboard'} />
-        <SidebarButton aria-label="智能体中心" onClick={() => setView('agents')} icon={<LayoutGrid className="size-full" strokeWidth={1.5} />} active={view === 'agents' || view === 'design'} />
-        <SidebarButton aria-label="知识库" onClick={() => setView('knowledge')} icon={<BookOpen className="size-full" strokeWidth={1.5} />} active={view === 'knowledge'} />
-        <SidebarButton aria-label="我的任务" onClick={() => setView('tasks')} icon={<FolderKanban className="size-full" strokeWidth={1.5} />} active={view === 'tasks'} />
-      </SidebarNavigation>
-      <main className="flex-1 overflow-y-auto bg-brand-tertiary p-2xl">
-        <div className="mx-auto flex max-w-7xl flex-col gap-2xl">
-          <header className="flex items-center justify-between gap-xl">
-            <div><div className="text-title text-text-primary">{pageTitle[0]}</div><div className="mt-xs text-label-sm text-text-secondary">{pageTitle[1]}</div></div>
-            <div className="flex items-center gap-lg"><Status label="生产环境" /><Status label="数据实时同步" /><Tooltip content="消息通知" position="bottom"><IconButton aria-label="消息" variant="subtle" icon={<Bell size={16} />} /></Tooltip><Avatar type="initial" initials="王工" size="medium" shape="circle" /></div>
-          </header>
-          {notice && <div className="rounded-corner-md bg-bg-subtle p-lg text-label-sm text-success">{notice}</div>}
-          {view === 'dashboard' && <Dashboard onAgents={() => setView('agents')} onDesign={() => setView('design')} />}
-          {view === 'agents' && <Agents onEnter={() => setView('design')} />}
-          {view === 'design' && <DesignAgent query={query} setQuery={setQuery} searched={searched} onSearch={() => setSearched(true)} onApply={() => setConfirmOpen(true)} />}
-          {view === 'knowledge' && <Knowledge />}
-          {view === 'tasks' && <Tasks />}
-          {view === 'settings' && <SettingsPage />}
+    <div className="flex h-screen flex-col overflow-hidden bg-brand-tertiary font-sans">
+      {/* Top bar — custom app chrome; kit has no full-width product header component */}
+      <header className="flex shrink-0 items-center gap-xl border-b border-border-primary bg-surface-bg px-xl py-md">
+        <div className="flex w-60 shrink-0 items-center gap-lg">
+          <div className="flex size-10 items-center justify-center rounded-corner-md bg-brand-primary text-on-brand">
+            <Bot size={22} />
+          </div>
+          <div className="leading-tight">
+            <div className="text-label text-text-primary">企业AI智能化平台</div>
+            <div className="text-video-title text-text-tertiary">ENTERPRISE AI · v3.4.2</div>
+          </div>
         </div>
-      </main>
-      <Modal isOpen={confirmOpen} onClose={() => setConfirmOpen(false)} title="引用历史方案" size="small" footer={<><Button variant="neutral" onClick={() => setConfirmOpen(false)}>取消</Button><Button variant="primary" onClick={() => { setConfirmOpen(false); setNotice('已创建设计任务 DT-20260918-042，等待王工人工确认。') }}>确认创建</Button></>}>
-        <div className="flex flex-col gap-lg"><div className="text-label text-text-primary">方案 GD-2024-118 将作为当前项目的参考基线。</div><div className="text-label-sm text-text-secondary">AI 建议：重点重新校核设计压力相关壁厚及连接法兰等级。系统不会自动写入 PLM。</div><Checkbox label="我已阅读 AI 建议与数据依据" defaultChecked /></div>
+        <div className="hidden items-center gap-2xl lg:flex">
+          <span className="text-label-sm text-text-primary">{COMPANY}</span>
+          <StatusPill label="ENV" value="生产环境" tone="bg-success" />
+          <StatusPill label="DATA" value="数据实时同步" tone="bg-brand-primary" />
+          <StatusPill label="AI SVC" value="运行正常" tone="bg-success" />
+        </div>
+        <div className="ml-auto flex items-center gap-lg">
+          <div className="hidden w-72 xl:block">
+            <InputField
+              value=""
+              onChange={() => {}}
+              placeholder="搜索任务 / 智能体 / 知识"
+              prefix={<Search size={16} />}
+              suffix={<span className="text-video-title text-text-tertiary">⌘K</span>}
+            />
+          </div>
+          <Tooltip content="消息中心" position="bottom">
+            <span className="relative inline-flex">
+              <IconButton aria-label="消息中心" variant="subtle" icon={<Bell size={18} />} onClick={() => setMsgOpen(true)} />
+              <span className="pointer-events-none absolute right-1 top-1 size-2 rounded-corner-full bg-danger" />
+            </span>
+          </Tooltip>
+          <Tooltip content="帮助与合规" position="bottom">
+            <IconButton aria-label="帮助" variant="subtle" icon={<CircleHelp size={18} />} onClick={() => setHelpOpen(true)} />
+          </Tooltip>
+          {/* Custom user menu — kit provides no account/profile dropdown component */}
+          <button className="flex items-center gap-md rounded-corner-full py-xs pl-xs pr-md hover:bg-bg-hover">
+            <Avatar type="initial" initials="王" size="medium" shape="circle" />
+            <div className="hidden text-left leading-tight sm:block">
+              <div className="text-label-sm text-text-primary">王工</div>
+              <div className="text-video-title text-text-tertiary">研发工程师</div>
+            </div>
+            <ChevronDown size={16} className="text-text-tertiary" />
+          </button>
+        </div>
+      </header>
+
+      <div className="flex min-h-0 flex-1">
+        {/* Labeled sidebar */}
+        <aside className="flex w-60 shrink-0 flex-col justify-between border-r border-border-primary bg-surface-bg p-lg">
+          <nav className="flex flex-col gap-xs">
+            {nav.map((item) => (
+              <NavItem
+                key={item.id}
+                icon={item.icon}
+                label={item.label}
+                active={view === item.id || (item.id === 'agents' && view === 'design')}
+                onClick={() => setView(item.id)}
+              />
+            ))}
+          </nav>
+          <div className="rounded-corner-md bg-bg-faint p-lg">
+            <div className="flex items-center gap-md text-label-sm text-text-secondary">
+              <span className="size-1.5 rounded-corner-full bg-success" />
+              <Cpu size={14} /> AI 服务节点
+            </div>
+            <div className="mt-md flex items-center justify-between text-video-title text-text-tertiary">
+              <span>GPU 集群负载</span>
+              <span className="text-success">42%</span>
+            </div>
+            <div className="mt-sm h-1.5 overflow-hidden rounded-corner-full bg-bg-subtle">
+              <div className="h-full rounded-corner-full bg-success" style={{ width: '42%' }} />
+            </div>
+          </div>
+        </aside>
+
+        <main className="min-w-0 flex-1 overflow-y-auto p-2xl">
+          <div className="mx-auto flex max-w-7xl flex-col gap-2xl">
+            <header className="flex flex-wrap items-end justify-between gap-lg">
+              <div>
+                <div className="text-title text-text-primary">{pageTitle[0]}</div>
+                <div className="mt-xs text-label-sm text-text-secondary">{pageTitle[1]}</div>
+              </div>
+              {view === 'dashboard' && (
+                <Button variant="primary" iconStart={<Sparkles size={16} />} onClick={() => setView('design')}>
+                  开始设计任务
+                </Button>
+              )}
+            </header>
+            {notice && (
+              <div className="flex items-center gap-md rounded-corner-md bg-bg-subtle p-lg text-label-sm text-success">
+                <CheckCircle2 size={16} /> {notice}
+              </div>
+            )}
+            {view === 'dashboard' && (
+              <Dashboard onAgents={() => setView('agents')} onDesign={() => setView('design')} onMessages={() => setMsgOpen(true)} />
+            )}
+            {view === 'agents' && <Agents onEnter={() => setView('design')} />}
+            {view === 'design' && (
+              <DesignAgent
+                query={query}
+                setQuery={setQuery}
+                searched={searched}
+                onSearch={() => setSearched(true)}
+                onApply={() => setConfirmOpen(true)}
+              />
+            )}
+            {view === 'knowledge' && <Knowledge />}
+            {view === 'data' && <DataCenter />}
+            {view === 'tasks' && <Tasks />}
+            {view === 'permissions' && <Permissions onChanged={(m) => setNotice(m)} />}
+            {view === 'settings' && <SettingsPage />}
+          </div>
+        </main>
+      </div>
+
+      {/* Confirmation — AI 建议 → 人工确认 → 系统执行 */}
+      <Modal
+        isOpen={confirmOpen}
+        onClose={() => setConfirmOpen(false)}
+        title="引用历史方案"
+        size="small"
+        footer={
+          <>
+            <Button variant="neutral" onClick={() => setConfirmOpen(false)}>
+              取消
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                setConfirmOpen(false)
+                setNotice('已创建设计任务 DT-20260918-042，等待王工人工确认。')
+              }}
+            >
+              确认创建
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-lg">
+          <div className="text-label text-text-primary">方案 GD-2024-118 将作为当前项目的参考基线。</div>
+          <div className="text-label-sm text-text-secondary">AI 建议：重点重新校核设计压力相关壁厚及连接法兰等级。系统不会自动写入 PLM。</div>
+          <Checkbox label="我已阅读 AI 建议与数据依据" defaultChecked />
+        </div>
       </Modal>
+
+      <MessageCenter isOpen={msgOpen} onClose={() => setMsgOpen(false)} active={activeMsg} setActive={setActiveMsg} />
+      <HelpCenter isOpen={helpOpen} onClose={() => setHelpOpen(false)} />
     </div>
+  )
+}
+
+function MessageCenter({
+  isOpen,
+  onClose,
+  active,
+  setActive,
+}: {
+  isOpen: boolean
+  onClose: () => void
+  active: string
+  setActive: (id: string) => void
+}) {
+  const current = messages.find((m) => m.id === active) ?? messages[0]
+  return (
+    <Modal isOpen={isOpen} onClose={onClose} title="消息中心" size="large">
+      <div className="grid gap-lg md:grid-cols-[240px_1fr]">
+        <div className="flex flex-col gap-sm">
+          {messages.map((m) => (
+            <button
+              key={m.id}
+              onClick={() => setActive(m.id)}
+              className={`rounded-corner-md p-lg text-left transition-colors ${
+                m.id === active ? 'bg-brand-secondary' : 'bg-bg-faint hover:bg-bg-hover'
+              }`}
+            >
+              <div className="flex items-center gap-md">
+                <span className={`size-2 shrink-0 rounded-corner-full bg-${m.tone}`} />
+                <span className="truncate text-label-sm text-text-primary">{m.title}</span>
+              </div>
+              <div className="mt-xs pl-lg text-video-title text-text-tertiary">{m.time}</div>
+            </button>
+          ))}
+        </div>
+        <div className="rounded-corner-md bg-bg-faint p-xl">
+          <div className="flex items-center justify-between gap-lg">
+            <div className="text-label text-text-primary">{current.title}</div>
+            <Status label={current.id} tone="default" />
+          </div>
+          <div className="mt-sm text-label-sm text-text-secondary">{current.summary}</div>
+          <div className="mt-lg flex items-center gap-md text-video-title text-text-tertiary">
+            <Workflow size={14} /> 处理流程
+          </div>
+          <ol className="mt-lg flex flex-col">
+            {current.flow.map((step, i) => {
+              const last = i === current.flow.length - 1
+              return (
+                <li key={step.label} className="flex gap-lg">
+                  <div className="flex flex-col items-center">
+                    {step.status === 'done' ? (
+                      <CheckCircle2 size={18} className="text-success" />
+                    ) : step.status === 'active' ? (
+                      <Clock3 size={18} className="text-warning" />
+                    ) : (
+                      <Circle size={18} className="text-text-tertiary" />
+                    )}
+                    {!last && <span className="my-xs w-px flex-1 bg-border-primary" />}
+                  </div>
+                  <div className={`pb-lg ${last ? '' : ''}`}>
+                    <div className={`text-label-sm ${step.status === 'wait' ? 'text-text-tertiary' : 'text-text-primary'}`}>
+                      {step.label}
+                    </div>
+                    <div className="text-video-title text-text-tertiary">
+                      {step.status === 'done' ? '已完成' : step.status === 'active' ? '待人工确认' : '等待执行'}
+                    </div>
+                  </div>
+                </li>
+              )
+            })}
+          </ol>
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
+function HelpCenter({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+  return (
+    <Modal isOpen={isOpen} onClose={onClose} title="帮助与行业合规要求" size="large">
+      <div className="flex flex-col gap-lg">
+        <div className="text-label-sm text-text-secondary">
+          本平台服务于装备制造与承压设备行业，运行须遵循以下合规要求：
+        </div>
+        <div className="grid gap-lg md:grid-cols-2">
+          {compliance.map((c, i) => (
+            <div key={c.title} className="rounded-corner-md bg-bg-faint p-lg">
+              <div className="flex items-center gap-md">
+                <span className="flex size-6 items-center justify-center rounded-corner-full bg-brand-secondary text-video-title text-brand-primary">
+                  {i + 1}
+                </span>
+                <ShieldCheck size={16} className="text-brand-primary" />
+                <span className="text-label-sm text-text-primary">{c.title}</span>
+              </div>
+              <div className="mt-sm text-label-sm text-text-secondary">{c.desc}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </Modal>
   )
 }
 
 function Login({ onLogin }: { onLogin: () => void }) {
   const [account, setAccount] = useState('wanggong')
   const [password, setPassword] = useState('••••••••••')
-  return <div className="min-h-screen bg-surface-dark font-sans text-on-brand lg:grid lg:grid-cols-2">
-    <div className="relative hidden overflow-hidden border-r border-border-primary p-2xl lg:flex lg:flex-col lg:justify-between">
-      <div className="absolute inset-0 opacity-50" style={{ backgroundImage: 'linear-gradient(var(--border-primary) 1px, transparent 1px), linear-gradient(90deg, var(--border-primary) 1px, transparent 1px)', backgroundSize: 'var(--space-2xl) var(--space-2xl)' }} />
-      <div className="relative flex items-center gap-lg"><div className="flex size-12 items-center justify-center rounded-corner-lg bg-brand-primary"><Bot size={24} /></div><div><div className="text-heading">华铸重工制造集团</div><div className="text-label-sm text-text-secondary">ENTERPRISE AI PLATFORM</div></div></div>
-      <div className="relative max-w-xl"><div className="text-title">1 个企业AI智能化平台<br /><span className="text-brand-primary">8 大业务智能体</span></div><div className="mt-xl text-label text-text-secondary">统一接入企业知识库、ERP、PLM、MES、WMS、CRM 等业务系统，让 AI 成为企业流程中的智能执行入口。</div><div className="mt-2xl grid grid-cols-3 gap-xl">{[['6','接入业务系统'],['8','在线智能体'],['1,284','今日AI任务']].map(([value,label]) => <div key={label} className="rounded-corner-lg border border-border-primary bg-bg-faint p-xl"><div className="text-heading">{value}</div><div className="mt-xs text-video-title text-text-secondary">{label}</div></div>)}</div></div>
-      <div className="relative flex items-center gap-md text-label-sm text-text-secondary"><span className="size-2 rounded-corner-full bg-success" />生产环境运行正常 <span>·</span> 数据实时同步 <span>·</span> 等保三级</div>
+  return (
+    <div className="min-h-screen bg-surface-dark font-sans text-on-brand lg:grid lg:grid-cols-2">
+      <div className="relative hidden overflow-hidden border-r border-border-primary p-2xl lg:flex lg:flex-col lg:justify-between">
+        <div
+          className="absolute inset-0 opacity-50"
+          style={{
+            backgroundImage:
+              'linear-gradient(var(--border-primary) 1px, transparent 1px), linear-gradient(90deg, var(--border-primary) 1px, transparent 1px)',
+            backgroundSize: 'var(--space-2xl) var(--space-2xl)',
+          }}
+        />
+        <div className="relative flex items-center gap-lg">
+          <div className="flex size-12 items-center justify-center rounded-corner-lg bg-brand-primary">
+            <Bot size={24} />
+          </div>
+          <div>
+            <div className="text-heading">{COMPANY}</div>
+            <div className="text-label-sm text-text-secondary">ENTERPRISE AI PLATFORM</div>
+          </div>
+        </div>
+        <div className="relative max-w-xl">
+          <div className="text-title">
+            1 个企业AI智能化平台
+            <br />
+            <span className="text-brand-primary">8 大业务智能体</span>
+          </div>
+          <div className="mt-xl text-label text-text-secondary">
+            统一接入企业知识库、ERP、PLM、MES、WMS、CRM 等业务系统，让 AI 成为企业流程中的智能执行入口。
+          </div>
+          <div className="mt-2xl grid grid-cols-3 gap-xl">
+            {[
+              ['6', '接入业务系统'],
+              ['8', '在线智能体'],
+              ['1,284', '今日AI任务'],
+            ].map(([value, label]) => (
+              <div key={label} className="rounded-corner-lg border border-border-primary bg-bg-faint p-xl">
+                <div className="text-heading">{value}</div>
+                <div className="mt-xs text-video-title text-text-secondary">{label}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="relative flex items-center gap-md text-label-sm text-text-secondary">
+          <span className="size-2 rounded-corner-full bg-success" />
+          生产环境运行正常 <span>·</span> 数据实时同步 <span>·</span> 等保三级
+        </div>
+      </div>
+      <div className="flex items-center justify-center p-2xl">
+        <div className="w-full max-w-md">
+          <div className="mb-2xl lg:hidden">
+            <div className="text-heading">{COMPANY}</div>
+            <div className="text-label-sm text-text-secondary">ENTERPRISE AI PLATFORM</div>
+          </div>
+          <div className="text-title">账号登录</div>
+          <div className="mt-xs text-label-sm text-text-secondary">请使用企业统一身份认证账号登录</div>
+          <div className="mt-2xl flex flex-col gap-xl">
+            <InputField label="企业账号" value={account} onChange={setAccount} prefix={<Bot size={16} />} />
+            <InputField label="登录密码" value={password} onChange={setPassword} prefix={<ShieldCheck size={16} />} />
+            <div className="flex items-center justify-between">
+              <Checkbox label="记住本机" defaultChecked />
+              <Button variant="subtle" size="small">
+                忘记密码
+              </Button>
+            </div>
+            <Button variant="primary" onClick={onLogin} iconEnd={<ArrowRight size={16} />}>
+              登录平台
+            </Button>
+          </div>
+          <div className="mt-xl rounded-corner-lg border border-border-primary bg-bg-faint p-xl">
+            <div className="flex items-center gap-md text-label text-text-primary">
+              <ShieldCheck size={16} /> 单点登录 SSO 已启用
+            </div>
+            <div className="mt-sm text-label-sm text-text-secondary">
+              登录后系统将按角色（研发工程师）自动识别可用智能体与数据权限。
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
-    <div className="flex items-center justify-center p-2xl"><div className="w-full max-w-md"><div className="mb-2xl lg:hidden"><div className="text-heading">华铸重工制造集团</div><div className="text-label-sm text-text-secondary">ENTERPRISE AI PLATFORM</div></div><div className="text-title">账号登录</div><div className="mt-xs text-label-sm text-text-secondary">请使用企业统一身份认证账号登录</div><div className="mt-2xl flex flex-col gap-xl"><InputField label="企业账号" value={account} onChange={setAccount} prefix={<Users size={16} />} /><InputField label="登录密码" value={password} onChange={setPassword} prefix={<ShieldCheck size={16} />} /><div className="flex items-center justify-between"><Checkbox label="记住本机" defaultChecked /><Button variant="subtle" size="small">忘记密码</Button></div><Button variant="primary" onClick={onLogin} iconEnd={<ArrowRight size={16} />}>登录平台</Button></div><div className="mt-xl rounded-corner-lg border border-border-primary bg-bg-faint p-xl"><div className="flex items-center gap-md text-label text-text-primary"><ShieldCheck size={16} /> 单点登录 SSO 已启用</div><div className="mt-sm text-label-sm text-text-secondary">登录后系统将按角色（研发工程师）自动识别可用智能体与数据权限。</div></div></div></div>
-  </div>
+  )
 }
 
-function Dashboard({ onAgents, onDesign }: { onAgents: () => void; onDesign: () => void }) {
-  const tasks = [['图纸智能检索','已完成','已找到 5 个相似历史方案'],['技术协议参数提取','处理中','正在解析技术协议，共识别 42 项参数'],['工程变更影响分析','待确认','发现 7 项下游业务影响'],['客户邮件回复','已完成','英文邮件草稿已生成']]
-  return <><div className="grid grid-cols-2 gap-xl xl:grid-cols-4">{[['今日AI任务','28',Activity],['已完成','24',CheckCircle2],['待人工审核','3',Clock3],['异常预警','1',AlertTriangle]].map(([label,value,Icon]) => <div key={label as string} className="rounded-corner-lg bg-surface-bg p-xl"><div className="flex items-center justify-between text-text-secondary"><span className="text-label-sm">{label as string}</span><Icon size={16} /></div><div className="mt-lg text-title text-text-primary">{value as string}</div><div className="mt-xs text-video-title text-text-secondary">较昨日 +12%</div></div>)}</div><div className="grid gap-xl xl:grid-cols-[1fr_320px]"><div className="rounded-corner-lg bg-surface-bg p-xl"><div className="mb-lg flex items-center justify-between"><div><div className="text-heading text-text-primary">我的智能工作</div><div className="mt-xs text-label-sm text-text-secondary">当前由 AI 协同处理的业务任务</div></div><Button variant="subtle" size="small" onClick={onAgents}>进入智能体中心 <ArrowRight size={16} /></Button></div><div className="flex flex-col gap-md">{tasks.map(([title,status,desc], i) => <div key={title} className="flex items-center justify-between gap-lg rounded-corner-md bg-bg-faint p-lg"><div className="flex min-w-0 items-center gap-lg"><div className="flex size-9 shrink-0 items-center justify-center rounded-corner-md bg-brand-secondary text-brand-primary"><Sparkles size={16} /></div><div><div className="text-label text-text-primary">{title}</div><div className="mt-xs text-label-sm text-text-secondary">{desc}</div></div></div><div className="flex shrink-0 items-center gap-lg"><Status label={status} tone={status === '处理中' ? 'warning' : 'success'} /><Button variant={i === 0 ? 'primary' : 'neutral'} size="small" onClick={i === 0 ? onDesign : undefined}>{i === 0 ? '继续处理' : '查看详情'}</Button></div></div>)}</div></div><div className="rounded-corner-lg bg-surface-bg p-xl"><div className="text-heading text-text-primary">AI 实时动态</div><div className="mt-lg flex flex-col gap-lg">{['14:32 已完成技术协议解析','14:28 发现工程变更影响','14:15 ERP 数据同步完成','13:56 新增历史图纸 128 份','13:42 质量异常批次已冻结'].map((item, i) => <div key={item} className="flex gap-md"><span className={`mt-xs size-2 shrink-0 rounded-corner-full ${i === 1 || i === 4 ? 'bg-warning' : 'bg-success'}`} /><span className="text-label-sm text-text-secondary">{item}</span></div>)}</div></div></div><div className="rounded-corner-lg bg-surface-bg p-xl"><div className="mb-lg flex items-center justify-between"><div className="text-heading text-text-primary">我的常用智能体</div><Button variant="subtle" size="small" onClick={onAgents}>查看全部</Button></div><div className="grid gap-xl md:grid-cols-2 xl:grid-cols-4">{agents.map(([name, desc, calls], i) => <div key={name} className="rounded-corner-md bg-bg-faint p-lg"><div className="flex items-center justify-between"><div className="flex size-8 items-center justify-center rounded-corner-md bg-brand-secondary text-brand-primary"><Bot size={16} /></div><Status label="运行中" /></div><div className="mt-lg text-label text-text-primary">{name}</div><div className="mt-xs min-h-10 text-label-sm text-text-secondary">{desc}</div><div className="mt-lg flex items-center justify-between"><span className="text-video-title text-text-secondary">本周使用 {calls}</span><Button variant="subtle" size="small" onClick={i === 0 ? onDesign : onAgents}>进入</Button></div></div>)}</div></div></>
+function Dashboard({ onAgents, onDesign, onMessages }: { onAgents: () => void; onDesign: () => void; onMessages: () => void }) {
+  const stats: [string, string, string, string, typeof Activity][] = [
+    ['今日AI任务', '28', '+6', 'text-brand-primary', Activity],
+    ['已完成', '24', '85.7%', 'text-success', CheckCircle2],
+    ['待人工审核', '3', '需处理', 'text-warning', Clock3],
+    ['异常预警', '1', '高风险', 'text-danger', AlertTriangle],
+  ]
+  const tasks: [string, string, 'success' | 'warning' | 'default', string, number][] = [
+    ['图纸智能检索', '已完成', 'success', 'TK-20260821-1042 · 图纸设计智能体 · 已找到 5 个相似历史方案', 100],
+    ['技术协议参数提取', '处理中', 'warning', 'TK-20260821-1039 · 设计数据智能体 · 正在解析技术协议，共识别 42 项参数', 62],
+    ['工程变更影响分析', '待确认', 'default', 'TK-20260821-1036 · 工程变更智能体 · 发现 7 项下游影响，2 项高风险', 100],
+    ['客户邮件回复', '已完成', 'success', 'TK-20260821-1031 · 客户沟通智能体 · 英文邮件草稿已生成', 100],
+  ]
+  const live: [string, string, string][] = [
+    ['已完成技术协议解析', '今天 14:32', 'bg-success'],
+    ['发现工程变更影响 EC-20260821-003', '今天 14:28', 'bg-warning'],
+    ['ERP 数据同步完成', '今天 14:15', 'bg-brand-primary'],
+    ['新增历史图纸 128 份', '今天 13:56', 'bg-brand-primary'],
+    ['质量异常批次 LOT-0819-07 已冻结', '今天 13:42', 'bg-danger'],
+    ['招投标文件解析完成', '今天 13:20', 'bg-success'],
+  ]
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-xl xl:grid-cols-4">
+        {stats.map(([label, value, delta, tone, Icon]) => (
+          <div key={label} className="rounded-corner-lg bg-surface-bg p-xl">
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-md text-label-sm text-text-secondary">
+                <span className={`size-1.5 rounded-corner-full ${tone.replace('text-', 'bg-')}`} />
+                {label}
+              </span>
+              <Icon size={16} className={tone} />
+            </div>
+            <div className="mt-lg flex items-end justify-between">
+              <div className={`text-title ${tone}`}>{value}</div>
+              <Badge label={delta} variant={label === '异常预警' ? 'danger' : label === '待人工审核' ? 'warning' : 'secondary'} />
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="grid gap-xl xl:grid-cols-[1fr_340px]">
+        <div className="rounded-corner-lg bg-surface-bg p-xl">
+          <div className="mb-lg flex items-center justify-between">
+            <div>
+              <div className="text-heading text-text-primary">我的智能工作</div>
+              <div className="mt-xs text-label-sm text-text-secondary">近期由智能体执行的任务</div>
+            </div>
+            <Button variant="subtle" size="small" onClick={onAgents} iconEnd={<ArrowRight size={16} />}>
+              全部任务
+            </Button>
+          </div>
+          <div className="flex flex-col gap-md">
+            {tasks.map(([title, status, tone, desc, progress], i) => (
+              <div key={title} className="rounded-corner-md bg-bg-faint p-lg">
+                <div className="flex items-center justify-between gap-lg">
+                  <div className="flex min-w-0 items-center gap-lg">
+                    <div className="flex size-9 shrink-0 items-center justify-center rounded-corner-md bg-brand-secondary text-brand-primary">
+                      <Sparkles size={16} />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-md">
+                        <span className="text-label text-text-primary">{title}</span>
+                        <Status label={status} tone={tone} />
+                      </div>
+                      <div className="mt-xs truncate text-label-sm text-text-secondary">{desc}</div>
+                    </div>
+                  </div>
+                  <Button variant={i === 0 ? 'primary' : 'neutral'} size="small" onClick={i === 0 ? onDesign : undefined}>
+                    {status === '已完成' ? '查看详情' : '继续处理'}
+                  </Button>
+                </div>
+                {status === '处理中' && (
+                  <div className="mt-md h-1.5 overflow-hidden rounded-corner-full bg-bg-subtle">
+                    <div className="h-full rounded-corner-full bg-brand-primary" style={{ width: `${progress}%` }} />
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="rounded-corner-lg bg-surface-bg p-xl">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-md text-heading text-text-primary">
+              <Sparkles size={18} className="text-brand-primary" /> AI 实时动态
+            </div>
+            <span className="flex items-center gap-sm text-video-title text-success">
+              <span className="size-1.5 rounded-corner-full bg-success" /> LIVE
+            </span>
+          </div>
+          <div className="mt-lg flex flex-col gap-lg">
+            {live.map(([item, time, tone]) => (
+              <button key={item} onClick={onMessages} className="flex gap-md text-left hover:opacity-80">
+                <span className={`mt-xs size-2 shrink-0 rounded-corner-full ${tone}`} />
+                <span>
+                  <span className="block text-label-sm text-text-primary">{item}</span>
+                  <span className="text-video-title text-text-tertiary">{time}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="rounded-corner-lg bg-surface-bg p-xl">
+        <div className="mb-lg flex items-center justify-between">
+          <div className="text-heading text-text-primary">我的常用智能体</div>
+          <Button variant="subtle" size="small" onClick={onAgents}>
+            查看全部
+          </Button>
+        </div>
+        <div className="grid gap-xl md:grid-cols-2 xl:grid-cols-4">
+          {agents.map(([name, desc, calls], i) => (
+            <div key={name} className="rounded-corner-md bg-bg-faint p-lg">
+              <div className="flex items-center justify-between">
+                <div className="flex size-8 items-center justify-center rounded-corner-md bg-brand-secondary text-brand-primary">
+                  <Bot size={16} />
+                </div>
+                <Status label="运行中" />
+              </div>
+              <div className="mt-lg text-label text-text-primary">{name}</div>
+              <div className="mt-xs min-h-10 text-label-sm text-text-secondary">{desc}</div>
+              <div className="mt-lg flex items-center justify-between">
+                <span className="text-video-title text-text-secondary">今日调用 {calls} 次</span>
+                <Button variant="subtle" size="small" onClick={i === 0 ? onDesign : onAgents}>
+                  进入
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </>
+  )
 }
 
-function Agents({ onEnter }: { onEnter: () => void }) { return <div className="grid gap-xl md:grid-cols-2 xl:grid-cols-3">{agents.map(([name, desc, calls], i) => <div key={name} className="rounded-corner-lg bg-surface-bg p-xl"><div className="flex items-center justify-between"><div className="flex size-10 items-center justify-center rounded-corner-md bg-brand-secondary text-brand-primary"><Bot size={20} /></div><Status label="运行中" /></div><div className="mt-xl text-heading text-text-primary">{name}</div><div className="mt-xs text-label-sm text-text-secondary">{desc}</div><div className="mt-xl grid grid-cols-2 gap-lg rounded-corner-md bg-bg-faint p-lg"><div><div className="text-video-title text-text-secondary">今日调用</div><div className="text-label text-text-primary">{calls}</div></div><div><div className="text-video-title text-text-secondary">服务部门</div><div className="text-label text-text-primary">{i < 3 ? '研发中心' : '业务运营部'}</div></div></div><div className="mt-xl flex items-center justify-between"><span className="text-video-title text-text-secondary">最近运行 14:32</span><Button variant={i === 0 ? 'primary' : 'neutral'} size="small" onClick={i === 0 ? onEnter : undefined}>进入智能体</Button></div></div>)}</div> }
+function Agents({ onEnter }: { onEnter: () => void }) {
+  return (
+    <div className="flex flex-col gap-2xl">
+      <div className="flex items-center gap-lg">
+        <Status label="8 个智能体运行中" />
+        <span className="text-label-sm text-text-secondary">今日调用 420 次</span>
+      </div>
+      {agentGroups.map(({ group, accent, range }) => (
+        <div key={group} className="flex flex-col gap-lg">
+          <div className="flex items-center gap-md">
+            <span className={`h-4 w-1 rounded-corner-full ${accent}`} />
+            <span className="text-label text-text-primary">{group}</span>
+          </div>
+          <div className="grid gap-xl md:grid-cols-2 xl:grid-cols-3">
+            {agents.slice(range[0], range[1]).map(([name, desc, calls, dept, source], i) => (
+              <div key={name} className="flex flex-col rounded-corner-lg bg-surface-bg p-xl">
+                <div className="flex items-center justify-between">
+                  <div className="flex size-10 items-center justify-center rounded-corner-md bg-brand-secondary text-brand-primary">
+                    <Bot size={20} />
+                  </div>
+                  <Status label="运行中" />
+                </div>
+                <div className="mt-lg text-heading text-text-primary">{name}</div>
+                <div className="mt-xs min-h-10 text-label-sm text-text-secondary">{desc}</div>
+                <div className="mt-lg grid grid-cols-3 gap-lg rounded-corner-md bg-bg-faint p-lg">
+                  <div>
+                    <div className="text-label text-brand-primary">{calls}</div>
+                    <div className="text-video-title text-text-tertiary">今日调用</div>
+                  </div>
+                  <div>
+                    <div className="text-label text-text-primary">{18 + i * 6}</div>
+                    <div className="text-video-title text-text-tertiary">服务人数</div>
+                  </div>
+                  <div>
+                    <div className="text-label text-text-primary">14:32</div>
+                    <div className="text-video-title text-text-tertiary">最近运行</div>
+                  </div>
+                </div>
+                <div className="mt-lg flex flex-col gap-sm text-label-sm">
+                  <div className="flex justify-between">
+                    <span className="text-text-tertiary">所属部门</span>
+                    <span className="text-text-primary">{dept}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-text-tertiary">数据源</span>
+                    <span className="text-text-primary">{source}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-text-tertiary">权限范围</span>
+                    <span className="text-text-primary">{group === '研发设计' ? '研发人员' : '授权岗位'}</span>
+                  </div>
+                </div>
+                <Button
+                  className="mt-lg"
+                  variant={group === '研发设计' && i === 0 ? 'primary' : 'neutral'}
+                  iconStart={<ArrowRight size={16} />}
+                  onClick={group === '研发设计' && i === 0 ? onEnter : undefined}
+                >
+                  进入智能体
+                </Button>
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
 
-function DesignAgent({ query, setQuery, searched, onSearch, onApply }: { query: string; setQuery: (v: string) => void; searched: boolean; onSearch: () => void; onApply: () => void }) { return <div className="grid gap-xl xl:grid-cols-[1fr_300px]"><div className="flex flex-col gap-xl"><div className="rounded-corner-lg bg-surface-bg p-xl"><div className="flex items-center gap-lg"><div className="flex size-10 items-center justify-center rounded-corner-md bg-brand-secondary text-brand-primary"><FileSearch size={20} /></div><div><div className="text-heading text-text-primary">您好，王工，需要查找什么设计方案？</div><div className="text-label-sm text-text-secondary">AI 将在经授权的历史图纸和规范中检索</div></div></div><div className="mt-xl"><InputField label="设计需求" value={query} onChange={setQuery} prefix={<Search size={16} />} /><div className="mt-lg flex justify-end"><Button variant="primary" onClick={onSearch} iconEnd={<ArrowRight size={16} />}>开始检索</Button></div></div></div>{searched && <div className="rounded-corner-lg bg-surface-bg p-xl"><div className="flex items-center justify-between"><div><div className="text-heading text-text-primary">历史相似方案</div><div className="mt-xs text-label-sm text-text-secondary">已完成：需求解析 → 知识库检索 → 参数规则过滤 → 相似度匹配</div></div><Status label="已找到 5 项" /></div><div className="mt-xl flex flex-col gap-md">{['GD-2024-118｜城西燃气调压站设备','GD-2023-087｜华北 LNG 气化装置','GD-2022-063｜临港天然气门站'].map((name, i) => <div key={name} className="flex items-center justify-between gap-lg rounded-corner-md bg-bg-faint p-lg"><div><div className="text-label text-text-primary">{name}</div><div className="mt-xs text-label-sm text-text-secondary">DN200 · 304不锈钢 · 天然气 · 版本 V3.2</div></div><div className="flex items-center gap-lg"><span className="text-label text-brand-primary">{96 - i * 2}%</span><Button variant={i === 0 ? 'primary' : 'neutral'} size="small" onClick={i === 0 ? onApply : undefined}>参数对比</Button></div></div>)}</div></div>}</div><div className="rounded-corner-lg bg-surface-bg p-xl"><div className="text-heading text-text-primary">AI 处理状态</div><div className="mt-xl flex flex-col gap-xl">{['解析设计需求','检索企业历史图纸知识库','参数规则过滤','相似度匹配','生成推荐结果'].map((step, i) => <div key={step} className="flex gap-md"><CheckCircle2 size={16} className={searched || i === 0 ? 'text-success' : 'text-text-tertiary'} /><div><div className="text-label-sm text-text-primary">{step}</div><div className="text-video-title text-text-secondary">{searched ? '已完成' : i === 0 ? '正在处理' : '等待执行'}</div></div></div>)}</div></div></div> }
+function DesignAgent({
+  query,
+  setQuery,
+  searched,
+  onSearch,
+  onApply,
+}: {
+  query: string
+  setQuery: (v: string) => void
+  searched: boolean
+  onSearch: () => void
+  onApply: () => void
+}) {
+  const steps = ['解析设计需求', '检索企业历史图纸知识库', '参数规则过滤', '相似度匹配', '生成推荐结果']
+  return (
+    <div className="grid gap-xl xl:grid-cols-[1fr_320px]">
+      <div className="flex flex-col gap-xl">
+        <div className="rounded-corner-lg bg-surface-bg p-xl">
+          <div className="flex items-center gap-lg">
+            <div className="flex size-10 items-center justify-center rounded-corner-md bg-brand-secondary text-brand-primary">
+              <FileSearch size={20} />
+            </div>
+            <div>
+              <div className="text-heading text-text-primary">您好，王工，需要查找什么设计方案？</div>
+              <div className="text-label-sm text-text-secondary">AI 将在经授权的历史图纸和规范中检索</div>
+            </div>
+          </div>
+          <div className="mt-xl">
+            <InputField label="设计需求" value={query} onChange={setQuery} prefix={<Search size={16} />} />
+            <div className="mt-lg flex justify-end">
+              <Button variant="primary" onClick={onSearch} iconEnd={<ArrowRight size={16} />}>
+                开始检索
+              </Button>
+            </div>
+          </div>
+        </div>
+        {searched && (
+          <div className="rounded-corner-lg bg-surface-bg p-xl">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="text-heading text-text-primary">历史相似方案</div>
+                <div className="mt-xs text-label-sm text-text-secondary">
+                  需求解析 → 知识库检索 → 参数规则过滤 → 相似度匹配
+                </div>
+              </div>
+              <Status label="已找到 5 项" />
+            </div>
+            <div className="mt-xl flex flex-col gap-md">
+              {['GD-2024-118｜城西燃气调压站设备', 'GD-2023-087｜华北 LNG 气化装置', 'GD-2022-063｜临港天然气门站'].map(
+                (name, i) => (
+                  <div key={name} className="flex items-center justify-between gap-lg rounded-corner-md bg-bg-faint p-lg">
+                    <div>
+                      <div className="text-label text-text-primary">{name}</div>
+                      <div className="mt-xs text-label-sm text-text-secondary">DN200 · 304不锈钢 · 天然气 · 版本 V3.2</div>
+                    </div>
+                    <div className="flex items-center gap-lg">
+                      <span className="text-label text-brand-primary">{96 - i * 2}%</span>
+                      <Button variant={i === 0 ? 'primary' : 'neutral'} size="small" onClick={i === 0 ? onApply : undefined}>
+                        参数对比
+                      </Button>
+                    </div>
+                  </div>
+                ),
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+      <div className="rounded-corner-lg bg-surface-bg p-xl">
+        <div className="text-heading text-text-primary">AI 处理状态</div>
+        <div className="mt-xl flex flex-col gap-xl">
+          {steps.map((step, i) => (
+            <div key={step} className="flex gap-md">
+              <CheckCircle2 size={16} className={searched || i === 0 ? 'text-success' : 'text-text-tertiary'} />
+              <div>
+                <div className="text-label-sm text-text-primary">{step}</div>
+                <div className="text-video-title text-text-secondary">
+                  {searched ? '已完成' : i === 0 ? '正在处理' : '等待执行'}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
 
-function Knowledge() { return <div className="rounded-corner-lg bg-surface-bg p-xl"><div className="grid gap-xl md:grid-cols-2 xl:grid-cols-3">{['图纸知识库','技术协议知识库','设计规范知识库','历史项目知识库','投标知识库','质量知识库'].map((name, i) => <div key={name} className="rounded-corner-md bg-bg-faint p-xl"><Database size={20} className="text-brand-primary" /><div className="mt-lg text-label text-text-primary">{name}</div><div className="mt-xs text-label-sm text-text-secondary">{i === 0 ? '126,832' : '18,420'} 份文档 · 最近更新 今天 15:30</div><div className="mt-lg flex justify-between"><Status label="正常" /><span className="text-video-title text-text-secondary">研发中心</span></div></div>)}</div></div> }
-function Tasks() { return <div className="rounded-corner-lg bg-surface-bg p-xl"><div className="flex flex-col gap-md">{['TK-20260918-028｜图纸智能检索｜已完成','TK-20260918-027｜技术协议参数提取｜处理中','TK-20260918-026｜工程变更影响分析｜待人工审核','TK-20260918-025｜质量追溯批次冻结｜已完成'].map((task, i) => <div key={task} className="flex items-center justify-between rounded-corner-md bg-bg-faint p-lg"><div><div className="text-label text-text-primary">{task}</div><div className="mt-xs text-video-title text-text-secondary">发起人：王工 · 开始时间：2026-09-18 14:{30-i*3}</div></div><Button variant="neutral" size="small">执行记录</Button></div>)}</div></div> }
-function SettingsPage() { return <div className="grid gap-xl md:grid-cols-2"><div className="rounded-corner-lg bg-surface-bg p-xl"><Settings size={20} className="text-brand-primary" /><div className="mt-lg text-heading text-text-primary">应用管理</div><div className="mt-xs text-label-sm text-text-secondary">智能体版本、数据连接器、业务应用与服务状态。</div><Button className="mt-xl" variant="neutral" size="small">进入管理</Button></div><div className="rounded-corner-lg bg-surface-bg p-xl"><ShieldCheck size={20} className="text-brand-primary" /><div className="mt-lg text-heading text-text-primary">系统管理</div><div className="mt-xs text-label-sm text-text-secondary">角色权限、操作审计、服务配置与安全策略。</div><Button className="mt-xl" variant="neutral" size="small">进入管理</Button></div></div> }
+function Knowledge() {
+  const stats: [string, string][] = [
+    ['知识库总数', '7'],
+    ['文档总量', '187,245'],
+    ['今日新增', '128'],
+    ['服务智能体', '8'],
+  ]
+  const libs: [string, string, string, string][] = [
+    ['图纸知识库', '126,832', '研发中心', '图纸设计 · 设计数据 · 工程变更'],
+    ['技术协议知识库', '8,412', '研发中心', '设计数据 · 招投标'],
+    ['设计规范知识库', '3,120', '研发中心', '图纸设计 · 设计数据'],
+    ['历史项目知识库', '12,904', '全集团', '图纸设计 · 客户经营'],
+    ['投标知识库', '5,673', '市场营销部', '招投标'],
+    ['客户知识库', '21,058', '市场营销部', '客户沟通 · 客户经营'],
+  ]
+  return (
+    <div className="flex flex-col gap-xl">
+      <div className="flex justify-end gap-md">
+        <Button variant="neutral" iconStart={<FileText size={16} />}>
+          知识上传
+        </Button>
+        <Button variant="primary" iconStart={<Sparkles size={16} />}>
+          知识解析
+        </Button>
+      </div>
+      <div className="grid grid-cols-2 gap-xl xl:grid-cols-4">
+        {stats.map(([label, value]) => (
+          <div key={label} className="rounded-corner-lg bg-surface-bg p-xl">
+            <div className="text-label-sm text-text-secondary">{label}</div>
+            <div className="mt-md text-title text-text-primary">{value}</div>
+          </div>
+        ))}
+      </div>
+      <div className="grid gap-xl md:grid-cols-2 xl:grid-cols-3">
+        {libs.map(([name, count, dept, svc]) => (
+          <div key={name} className="rounded-corner-lg bg-surface-bg p-xl">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-lg">
+                <div className="flex size-9 items-center justify-center rounded-corner-md bg-brand-secondary text-brand-primary">
+                  <Database size={18} />
+                </div>
+                <div>
+                  <div className="text-label text-text-primary">{name}</div>
+                  <div className="text-video-title text-text-tertiary">{dept}</div>
+                </div>
+              </div>
+              <Status label="正常" />
+            </div>
+            <div className="mt-lg">
+              <span className="text-title text-text-primary">{count}</span>
+              <span className="ml-sm text-label-sm text-text-secondary">份文档</span>
+            </div>
+            <div className="mt-lg flex flex-col gap-sm text-label-sm">
+              <div className="flex justify-between">
+                <span className="text-text-tertiary">最近更新</span>
+                <span className="text-text-primary">今天 15:30</span>
+              </div>
+              <div className="flex justify-between gap-lg">
+                <span className="shrink-0 text-text-tertiary">服务智能体</span>
+                <span className="truncate text-text-primary">{svc}</span>
+              </div>
+            </div>
+            <div className="mt-lg flex items-center gap-md">
+              <Button variant="neutral" size="small" className="flex-1">
+                知识更新
+              </Button>
+              <Tooltip content="权限设置" position="top">
+                <IconButton aria-label="权限设置" variant="subtle" size="small" icon={<ShieldCheck size={16} />} />
+              </Tooltip>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
 
-export default function App() { return <ThemeProvider><AppContent /></ThemeProvider> }
+function DataCenter() {
+  const sources: [string, string, 'success' | 'warning'][] = [
+    ['ERP 企业资源计划', '订单 · 财务 · 采购', 'success'],
+    ['PLM 产品生命周期', '图纸 · 参数 · BOM', 'success'],
+    ['MES 制造执行系统', '工序 · 在制品 · 质量', 'success'],
+    ['WMS 仓储管理系统', '库存 · 批次 · 出入库', 'success'],
+    ['CRM 客户关系管理', '客户 · 合同 · 回款', 'warning'],
+    ['财务系统', '毛利 · 预算 · 成本', 'success'],
+  ]
+  return (
+    <div className="grid gap-xl md:grid-cols-2 xl:grid-cols-3">
+      {sources.map(([name, desc, tone]) => (
+        <div key={name} className="rounded-corner-lg bg-surface-bg p-xl">
+          <div className="flex items-center justify-between">
+            <Network size={20} className="text-brand-primary" />
+            <Status label={tone === 'success' ? '实时同步' : '同步延迟'} tone={tone} />
+          </div>
+          <div className="mt-lg text-label text-text-primary">{name}</div>
+          <div className="mt-xs text-label-sm text-text-secondary">{desc}</div>
+          <div className="mt-lg text-video-title text-text-tertiary">最近同步 今天 14:15</div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function Tasks() {
+  const filters: [string, number][] = [
+    ['全部', 9],
+    ['运行中', 1],
+    ['待审核', 2],
+    ['已完成', 4],
+    ['异常', 1],
+    ['已驳回', 1],
+  ]
+  const [active, setActive] = useState('全部')
+  const rows: [string, string, string, string, string, 'success' | 'warning' | 'danger' | 'default', string][] = [
+    ['TK-20260821-1042', '查找 DN200/2.5MPa 天然气设备图纸', '图纸设计智能体', '王工', '15:31', 'success', '5 个相似方案 · 最高匹配 96%'],
+    ['TK-20260821-1039', '换热计算报告参数提取', '设计数据智能体', '王工', '15:22', 'default', '已识别 42 项参数'],
+    ['TK-20260821-1036', '设计压力 1.6→2.5MPa 变更影响', '工程变更智能体', '王工', '15:08', 'warning', '7 项影响 · 2 项高风险'],
+    ['TK-20260821-1031', '华东燃气交期确认邮件生成', '客户沟通智能体', '李敏', '14:56', 'success', '英文邮件草稿已生成'],
+    ['TK-20260821-1028', '8 月产品线经营数据分析', '企业问数智能体', '赵总', '14:30', 'success', '含 4 产品线毛利/预算完成率'],
+    ['TK-20260821-1024', 'SN202608210038 质量追溯', '质量追溯智能体', '陈工', '13:42', 'danger', '关联异常批次 LOT-0819-07'],
+    ['TK-20260821-1019', '燃气设备采购项目招标文件解析', '招投标智能体', '孙经理', '13:20', 'warning', '2 项技术响应风险待确认'],
+  ]
+  const statusText: Record<string, string> = { success: '已完成', warning: '待审核', danger: '异常', default: '运行中' }
+  const filtered = rows.filter((r) => active === '全部' || statusText[r[5]] === active)
+  return (
+    <div className="flex flex-col gap-xl">
+      <div className="flex flex-wrap gap-md">
+        {filters.map(([label, count]) => (
+          <button
+            key={label}
+            onClick={() => setActive(label)}
+            className={`flex items-center gap-md rounded-corner-full px-lg py-sm text-label-sm transition-colors ${
+              active === label ? 'bg-brand-primary text-on-brand' : 'bg-surface-bg text-text-secondary hover:bg-bg-hover'
+            }`}
+          >
+            {label}
+            <span className={active === label ? 'text-on-brand' : 'text-text-tertiary'}>{count}</span>
+          </button>
+        ))}
+      </div>
+      <div className="overflow-hidden rounded-corner-lg bg-surface-bg">
+        <div className="grid grid-cols-[1.2fr_1.6fr_1.2fr_0.7fr_0.7fr_0.9fr_1.5fr] gap-lg border-b border-border-primary px-xl py-lg text-video-title text-text-tertiary">
+          <span>任务编号</span>
+          <span>任务名称</span>
+          <span>所属智能体</span>
+          <span>发起人</span>
+          <span>开始时间</span>
+          <span>状态</span>
+          <span>AI 处理结果</span>
+        </div>
+        {filtered.map((r) => (
+          <div
+            key={r[0]}
+            className="grid grid-cols-[1.2fr_1.6fr_1.2fr_0.7fr_0.7fr_0.9fr_1.5fr] items-center gap-lg px-xl py-lg text-label-sm hover:bg-bg-hover"
+          >
+            <span className="text-brand-primary">{r[0]}</span>
+            <span className="truncate text-text-primary">{r[1]}</span>
+            <span className="truncate text-text-secondary">{r[2]}</span>
+            <span className="text-text-secondary">{r[3]}</span>
+            <span className="text-text-tertiary">{r[4]}</span>
+            <span>
+              <Status label={statusText[r[5]]} tone={r[5]} />
+            </span>
+            <span className="flex items-center justify-between gap-md">
+              <span className="truncate text-text-secondary">{r[6]}</span>
+              <Button variant="subtle" size="small">
+                详情
+              </Button>
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function Permissions({ onChanged }: { onChanged: (m: string) => void }) {
+  const roleAgents = ['图纸设计智能体', '企业问数智能体', '招投标智能体', '客户沟通智能体', '设计数据智能体', '工程变更智能体', '质量追溯智能体', '客户经营智能体']
+  const matrix: Record<string, boolean[]> = {
+    图纸设计智能体: [true, false, false, true],
+    企业问数智能体: [true, true, true, true],
+    招投标智能体: [true, false, true, true],
+    客户沟通智能体: [false, false, true, true],
+    设计数据智能体: [true, false, false, true],
+    工程变更智能体: [true, false, false, true],
+    质量追溯智能体: [false, true, false, true],
+    客户经营智能体: [false, false, true, true],
+  }
+  const cols = ['研发', '质量', '销售', '管理']
+  const roles: [string, string, string][] = [
+    ['系统管理员', '全部权限', '全集团数据'],
+    ['研发工程师', '图纸设计 · 设计数据 · 工程变更', '本人 / 项目数据 · PLM'],
+    ['质量工程师', '质量追溯 · 企业问数', '质量知识库 · MES / WMS'],
+    ['管理人员', '企业问数 · 客户经营', '经营 / 项目 / 利润数据'],
+  ]
+  const [selected, setSelected] = useState('研发工程师')
+  return (
+    <div className="flex flex-col gap-xl">
+      <div className="grid gap-xl xl:grid-cols-[300px_1fr]">
+        <div className="rounded-corner-lg bg-surface-bg p-xl">
+          <div className="text-label text-text-primary">角色管理</div>
+          <div className="mt-lg flex flex-col gap-sm">
+            {roles.map(([role, agents, data]) => (
+              <button
+                key={role}
+                onClick={() => setSelected(role)}
+                className={`rounded-corner-md p-lg text-left transition-colors ${
+                  selected === role ? 'bg-brand-secondary' : 'bg-bg-faint hover:bg-bg-hover'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-label-sm text-text-primary">{role}</span>
+                  <ShieldCheck size={16} className={selected === role ? 'text-brand-primary' : 'text-text-tertiary'} />
+                </div>
+                <div className="mt-xs text-video-title text-text-secondary">可用：{agents}</div>
+                <div className="text-video-title text-text-tertiary">数据：{data}</div>
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="rounded-corner-lg bg-surface-bg p-xl">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-md text-label text-text-primary">
+              <ListChecks size={18} className="text-brand-primary" /> 智能体权限矩阵
+            </div>
+            <Button
+              variant="neutral"
+              size="small"
+              onClick={() => onChanged('权限变更成功 · 操作人：系统管理员 · 时间：2026-08-21 15:48')}
+            >
+              保存变更
+            </Button>
+          </div>
+          <div className="mt-lg overflow-hidden rounded-corner-md bg-bg-faint">
+            <div className="grid grid-cols-[1.6fr_repeat(4,0.6fr)] gap-md border-b border-border-primary px-lg py-md text-video-title text-text-tertiary">
+              <span>智能体 / 岗位</span>
+              {cols.map((c) => (
+                <span key={c} className="text-center">
+                  {c}
+                </span>
+              ))}
+            </div>
+            {roleAgents.map((agent) => (
+              <div key={agent} className="grid grid-cols-[1.6fr_repeat(4,0.6fr)] items-center gap-md px-lg py-md text-label-sm">
+                <span className="truncate text-text-primary">{agent}</span>
+                {matrix[agent].map((allowed, i) => (
+                  <span key={i} className="flex justify-center">
+                    {allowed ? (
+                      <CheckCircle2 size={16} className="text-success" />
+                    ) : (
+                      <span className="text-text-tertiary">—</span>
+                    )}
+                  </span>
+                ))}
+              </div>
+            ))}
+          </div>
+          <div className="mt-lg flex flex-wrap gap-md">
+            {['本人数据', '部门数据', '项目数据', '全集团数据'].map((d, i) => (
+              <Badge key={d} label={d} variant={i < 2 ? 'success' : 'secondary'} />
+            ))}
+          </div>
+        </div>
+      </div>
+      <div className="rounded-corner-lg bg-surface-bg p-xl">
+        <div className="text-label text-text-primary">操作审计</div>
+        <div className="mt-lg flex flex-col gap-sm">
+          {[
+            ['修改 研发工程师「图纸设计智能体」权限', '系统管理员', '2026-08-21 15:48'],
+            ['王工 确认写入 PLM 参数', '王工', '2026-08-21 15:42'],
+            ['冻结质量异常批次 LOT-0819-07', '质量追溯智能体', '2026-08-21 13:42'],
+          ].map(([action, op, time]) => (
+            <div key={action} className="flex items-center justify-between rounded-corner-md bg-bg-faint p-lg text-label-sm">
+              <span className="text-text-primary">{action}</span>
+              <span className="text-video-title text-text-tertiary">
+                {op} · {time}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function SettingsPage() {
+  return (
+    <div className="grid gap-xl md:grid-cols-2">
+      <div className="rounded-corner-lg bg-surface-bg p-xl">
+        <div className="flex size-10 items-center justify-center rounded-corner-md bg-brand-secondary text-brand-primary">
+          <LayoutGrid size={20} />
+        </div>
+        <div className="mt-lg text-heading text-text-primary">应用管理</div>
+        <div className="mt-xs text-label-sm text-text-secondary">智能体版本、数据连接器、业务应用与服务状态。</div>
+        <div className="mt-lg flex flex-col gap-sm">
+          {['智能体版本管理', '数据连接器', '业务应用', '服务状态监控'].map((item) => (
+            <div key={item} className="flex items-center justify-between rounded-corner-md bg-bg-faint p-lg text-label-sm">
+              <span className="text-text-primary">{item}</span>
+              <ArrowRight size={16} className="text-text-tertiary" />
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="rounded-corner-lg bg-surface-bg p-xl">
+        <div className="flex size-10 items-center justify-center rounded-corner-md bg-brand-secondary text-brand-primary">
+          <Settings size={20} />
+        </div>
+        <div className="mt-lg text-heading text-text-primary">系统管理</div>
+        <div className="mt-xs text-label-sm text-text-secondary">角色权限、操作审计、服务配置与安全策略。</div>
+        <div className="mt-lg flex flex-col gap-sm">
+          {['角色与权限', '操作审计日志', '服务配置', '安全与合规策略'].map((item) => (
+            <div key={item} className="flex items-center justify-between rounded-corner-md bg-bg-faint p-lg text-label-sm">
+              <span className="text-text-primary">{item}</span>
+              <ArrowRight size={16} className="text-text-tertiary" />
+            </div>
+          ))}
+        </div>
+        <Button className="mt-lg" variant="subtle" size="small" iconStart={<LogOut size={16} />}>
+          退出登录
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+export default function App() {
+  return (
+    <ThemeProvider>
+      <AppContent />
+    </ThemeProvider>
+  )
+}
