@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
   Avatar,
   Badge,
@@ -20,8 +20,10 @@ import {
   BookOpen,
   Boxes,
   Bot,
+  Building2,
   CheckCircle2,
   ChevronDown,
+  ChevronRight,
   Circle,
   CircleHelp,
   Clock3,
@@ -32,23 +34,27 @@ import {
   FileText,
   FileUp,
   FolderKanban,
-  Gauge,
   GitCompareArrows,
   Home,
   Layers,
   LayoutGrid,
   ListChecks,
+  Lock,
   LogOut,
   Network,
   Package,
+  Pencil,
+  ScrollText,
   Search,
   Send,
   Settings,
   ShieldCheck,
   Sparkles,
   Truck,
+  UserCog,
   Users,
   Workflow,
+  X,
 } from 'lucide-react'
 
 type View =
@@ -332,14 +338,90 @@ function Panel({
   )
 }
 
+/* Underlined tab strip shared by the 权限管理 and 设置 pages. */
+function Tabs({
+  tabs,
+  active,
+  onChange,
+}: {
+  tabs: { id: string; label: string; icon?: typeof Home; locked?: boolean }[]
+  active: string
+  onChange: (id: string) => void
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2xl border-b border-border-primary">
+      {tabs.map((t) => {
+        const on = t.id === active
+        return (
+          <button
+            key={t.id}
+            disabled={t.locked}
+            onClick={() => !t.locked && onChange(t.id)}
+            className={`-mb-px flex items-center gap-md border-b-2 pb-md text-label-sm transition-colors ${
+              on
+                ? 'border-brand-primary text-text-primary'
+                : t.locked
+                  ? 'cursor-not-allowed border-transparent text-text-tertiary'
+                  : 'border-transparent text-text-secondary hover:text-text-primary'
+            }`}
+          >
+            {t.icon && <t.icon size={16} />}
+            {t.label}
+            {t.locked && <Lock size={12} />}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/* Global bottom-right action feedback — every button routes through here so the
+   demo visibly reacts to interaction (总体要求：点击后右下角出现动作提示). */
+type Toast = { id: number; title: string; desc?: string; tone: 'success' | 'info' | 'warning' }
+const ToastCtx = createContext<(t: Omit<Toast, 'id'>) => void>(() => {})
+const useToast = () => useContext(ToastCtx)
+
+function ToastStack({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id: number) => void }) {
+  const tone = (t: Toast['tone']) =>
+    t === 'success' ? 'text-success' : t === 'warning' ? 'text-warning' : 'text-brand-primary'
+  return (
+    <div className="pointer-events-none fixed bottom-xl right-xl z-50 flex w-80 flex-col gap-md">
+      {toasts.map((t) => (
+        <div
+          key={t.id}
+          className="toast-in pointer-events-auto flex items-start gap-md rounded-corner-lg border border-border-primary bg-surface-bg p-lg shadow-elevation-3"
+        >
+          <span className={`mt-px ${tone(t.tone)}`}>
+            {t.tone === 'warning' ? <AlertTriangle size={18} /> : <CheckCircle2 size={18} />}
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="text-label-sm text-text-primary">{t.title}</div>
+            {t.desc && <div className="mt-xs text-video-title text-text-secondary">{t.desc}</div>}
+          </div>
+          <button onClick={() => onDismiss(t.id)} className="text-text-tertiary hover:text-text-primary">
+            <X size={14} />
+          </button>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 function AppContent() {
   const { setTheme } = useTheme()
   const [view, setView] = useState<View>('login')
   const [confirmOpen, setConfirmOpen] = useState(false)
-  const [notice, setNotice] = useState('')
   const [msgOpen, setMsgOpen] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
   const [activeMsg, setActiveMsg] = useState(messages[0].id)
+  const [toasts, setToasts] = useState<Toast[]>([])
+
+  const dismissToast = useCallback((id: number) => setToasts((ts) => ts.filter((t) => t.id !== id)), [])
+  const pushToast = useCallback((t: Omit<Toast, 'id'>) => {
+    const id = Date.now() + Math.random()
+    setToasts((ts) => [...ts, { ...t, id }])
+    setTimeout(() => setToasts((ts) => ts.filter((x) => x.id !== id)), 4000)
+  }, [])
 
   useEffect(() => {
     setTheme('dark')
@@ -367,7 +449,7 @@ function AppContent() {
         data: ['数据中心', '统一接入 ERP / PLM / MES / WMS / CRM 业务数据'],
         tasks: ['我的任务', '所有由智能体执行的 AI 任务与人工审核记录'],
         permissions: ['权限管理', '贯穿用户、智能体、知识库、数据与操作五个层面的授权'],
-        settings: ['设置', '应用管理与系统管理'],
+        settings: ['设置', '平台应用与智能体的注册、发布、版本与系统服务管理'],
       }) as const,
     [],
   )[view as Exclude<View, 'login'>]
@@ -375,6 +457,7 @@ function AppContent() {
   if (view === 'login') return <Login onLogin={() => setView('dashboard')} />
 
   return (
+    <ToastCtx.Provider value={pushToast}>
     <div className="flex h-screen flex-col overflow-hidden bg-brand-tertiary font-sans">
       {/* Top bar — custom app chrome; kit has no full-width product header component */}
       <header className="flex shrink-0 items-center gap-xl border-b border-border-primary bg-surface-bg px-xl py-md">
@@ -465,12 +548,13 @@ function AppContent() {
                   开始设计任务
                 </Button>
               )}
+              {view === 'permissions' && (
+                <span className="flex items-center gap-md rounded-corner-full bg-brand-secondary px-lg py-sm text-label-sm text-brand-primary">
+                  <ShieldCheck size={16} /> RBAC · 五级权限
+                </span>
+              )}
+              {view === 'settings' && <Status label="运行正常" />}
             </header>
-            {notice && (
-              <div className="flex items-center gap-md rounded-corner-md bg-bg-subtle p-lg text-label-sm text-success">
-                <CheckCircle2 size={16} /> {notice}
-              </div>
-            )}
             {view === 'dashboard' && (
               <Dashboard onAgents={() => setView('agents')} onDesign={() => setView('design')} onMessages={() => setMsgOpen(true)} />
             )}
@@ -483,7 +567,7 @@ function AppContent() {
             {view === 'knowledge' && <Knowledge />}
             {view === 'data' && <DataCenter />}
             {view === 'tasks' && <Tasks />}
-            {view === 'permissions' && <Permissions onChanged={(m) => setNotice(m)} />}
+            {view === 'permissions' && <Permissions />}
             {view === 'settings' && <SettingsPage />}
           </div>
         </main>
@@ -504,7 +588,11 @@ function AppContent() {
               variant="primary"
               onClick={() => {
                 setConfirmOpen(false)
-                setNotice('已创建设计任务 DT-20260918-042，等待王工人工确认。')
+                pushToast({
+                  title: '已创建设计任务 DT-20260918-042',
+                  desc: '状态：等待王工人工确认',
+                  tone: 'success',
+                })
               }}
             >
               确认创建
@@ -521,7 +609,9 @@ function AppContent() {
 
       <MessageCenter isOpen={msgOpen} onClose={() => setMsgOpen(false)} active={activeMsg} setActive={setActiveMsg} />
       <HelpCenter isOpen={helpOpen} onClose={() => setHelpOpen(false)} />
+      <ToastStack toasts={toasts} onDismiss={dismissToast} />
     </div>
+    </ToastCtx.Provider>
   )
 }
 
@@ -1688,151 +1778,360 @@ function Tasks() {
   )
 }
 
-function Permissions({ onChanged }: { onChanged: (m: string) => void }) {
-  const roleAgents = ['图纸设计智能体', '企业问数智能体', '招投标智能体', '客户沟通智能体', '设计数据智能体', '工程变更智能体', '质量追溯智能体', '客户经营智能体']
-  const matrix: Record<string, boolean[]> = {
-    图纸设计智能体: [true, false, false, true],
-    企业问数智能体: [true, true, true, true],
-    招投标智能体: [true, false, true, true],
-    客户沟通智能体: [false, false, true, true],
-    设计数据智能体: [true, false, false, true],
-    工程变更智能体: [true, false, false, true],
-    质量追溯智能体: [false, true, false, true],
-    客户经营智能体: [false, false, true, true],
-  }
-  const cols = ['研发', '质量', '销售', '管理']
-  const roles: [string, string, string][] = [
-    ['系统管理员', '全部权限', '全集团数据'],
-    ['研发工程师', '图纸设计 · 设计数据 · 工程变更', '本人 / 项目数据 · PLM'],
-    ['质量工程师', '质量追溯 · 企业问数', '质量知识库 · MES / WMS'],
-    ['管理人员', '企业问数 · 客户经营', '经营 / 项目 / 利润数据'],
+type RoleDetail = { users: number; scope: string; use: string[]; access: string[]; deny: string[] }
+const roleDetails: Record<string, RoleDetail> = {
+  系统管理员: { users: 3, scope: '全部权限 · 数据范围：全集团数据', use: ['全部智能体'], access: ['全部知识库', '全部业务数据'], deny: [] },
+  研发工程师: {
+    users: 128,
+    scope: '研发权限 · 数据范围：本人 / 项目数据',
+    use: ['图纸设计智能体', '设计数据智能体', '工程变更智能体'],
+    access: ['研发知识库', '本人项目数据', 'PLM 相关数据'],
+    deny: ['财务数据', '客户经营数据'],
+  },
+  质量工程师: {
+    users: 46,
+    scope: '质量权限 · 数据范围：质量 / 批次数据',
+    use: ['质量追溯智能体', '企业问数智能体'],
+    access: ['质量知识库', 'MES 质量数据', 'WMS 批次数据'],
+    deny: ['研发图纸数据', '财务数据'],
+  },
+  管理人员: {
+    users: 22,
+    scope: '经营权限 · 数据范围：经营 / 项目 / 利润',
+    use: ['企业问数智能体', '客户经营智能体', '全部经营分析'],
+    access: ['经营数据', '项目数据', '利润数据'],
+    deny: ['直接修改研发业务数据'],
+  },
+}
+
+const matrixAgents = ['图纸设计智能体', '企业问数智能体', '招投标智能体', '客户沟通智能体', '设计数据智能体', '工程变更智能体', '质量追溯智能体', '客户经营智能体']
+const matrixInit: Record<string, boolean[]> = {
+  图纸设计智能体: [true, false, false, true],
+  企业问数智能体: [true, true, true, true],
+  招投标智能体: [true, false, true, true],
+  客户沟通智能体: [false, false, true, true],
+  设计数据智能体: [true, false, false, true],
+  工程变更智能体: [true, false, false, true],
+  质量追溯智能体: [false, true, false, true],
+  客户经营智能体: [false, false, true, true],
+}
+
+function Permissions() {
+  const toast = useToast()
+  const permTabs = [
+    { id: 'user', label: '用户管理', icon: Users, locked: true },
+    { id: 'role', label: '角色管理', icon: UserCog },
+    { id: 'dept', label: '部门管理', icon: Building2, locked: true },
+    { id: 'agent', label: '智能体权限', icon: Bot },
+    { id: 'kb', label: '知识库权限', icon: BookOpen, locked: true },
+    { id: 'data', label: '数据权限', icon: Database },
+    { id: 'audit', label: '操作审计', icon: ScrollText },
   ]
-  const [selected, setSelected] = useState('研发工程师')
+  const cols = ['研发', '质量', '销售', '管理']
+  const [tab, setTab] = useState('role')
+  const [role, setRole] = useState('系统管理员')
+  const [matrix, setMatrix] = useState(matrixInit)
+  const [lastChange, setLastChange] = useState('2026-08-21 15:48')
+  const [dataScope, setDataScope] = useState('部门数据')
+  const detail = roleDetails[role]
+
+  const toggleCell = (agent: string, ci: number) => {
+    setMatrix((m) => ({ ...m, [agent]: m[agent].map((v, i) => (i === ci ? !v : v)) }))
+    const now = '2026-08-21 15:48'
+    setLastChange(now)
+    toast({ title: '权限变更成功', desc: `操作人：系统管理员 · 时间：${now}`, tone: 'success' })
+  }
+
   return (
     <div className="flex flex-col gap-xl">
-      <div className="grid gap-xl xl:grid-cols-[300px_1fr]">
-        <div className="rounded-corner-lg bg-surface-bg p-xl">
-          <div className="text-label text-text-primary">角色管理</div>
-          <div className="mt-lg flex flex-col gap-sm">
-            {roles.map(([role, agents, data]) => (
-              <button
-                key={role}
-                onClick={() => setSelected(role)}
-                className={`rounded-corner-md p-lg text-left transition-colors ${
-                  selected === role ? 'bg-brand-secondary' : 'bg-bg-faint hover:bg-bg-hover'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-label-sm text-text-primary">{role}</span>
-                  <ShieldCheck size={16} className={selected === role ? 'text-brand-primary' : 'text-text-tertiary'} />
-                </div>
-                <div className="mt-xs text-video-title text-text-secondary">可用：{agents}</div>
-                <div className="text-video-title text-text-tertiary">数据：{data}</div>
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="rounded-corner-lg bg-surface-bg p-xl">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-md text-label text-text-primary">
-              <ListChecks size={18} className="text-brand-primary" /> 智能体权限矩阵
-            </div>
-            <Button
-              variant="neutral"
-              size="small"
-              onClick={() => onChanged('权限变更成功 · 操作人：系统管理员 · 时间：2026-08-21 15:48')}
-            >
-              保存变更
-            </Button>
-          </div>
-          <div className="mt-lg overflow-hidden rounded-corner-md bg-bg-faint">
-            <div className="grid grid-cols-[1.6fr_repeat(4,0.6fr)] gap-md border-b border-border-primary px-lg py-md text-video-title text-text-tertiary">
-              <span>智能体 / 岗位</span>
-              {cols.map((c) => (
-                <span key={c} className="text-center">
-                  {c}
-                </span>
+      <Tabs tabs={permTabs} active={tab} onChange={setTab} />
+
+      {tab === 'role' && (
+        <div className="grid gap-xl xl:grid-cols-[320px_1fr]">
+          <Panel title="典型角色" icon={Users}>
+            <div className="flex flex-col gap-sm">
+              {Object.keys(roleDetails).map((r) => (
+                <button
+                  key={r}
+                  onClick={() => setRole(r)}
+                  className={`flex items-center justify-between rounded-corner-md p-lg text-left transition-colors ${
+                    role === r ? 'bg-brand-secondary' : 'bg-bg-faint hover:bg-bg-hover'
+                  }`}
+                >
+                  <div>
+                    <div className={`text-label-sm ${role === r ? 'text-brand-primary' : 'text-text-primary'}`}>{r}</div>
+                    <div className="mt-xs font-data text-video-title text-text-tertiary">{roleDetails[r].users} 名用户</div>
+                  </div>
+                  <ChevronRight size={16} className={role === r ? 'text-brand-primary' : 'text-text-tertiary'} />
+                </button>
               ))}
             </div>
-            {roleAgents.map((agent) => (
-              <div key={agent} className="grid grid-cols-[1.6fr_repeat(4,0.6fr)] items-center gap-md px-lg py-md text-label-sm">
-                <span className="truncate text-text-primary">{agent}</span>
-                {matrix[agent].map((allowed, i) => (
-                  <span key={i} className="flex justify-center">
-                    {allowed ? (
-                      <CheckCircle2 size={16} className="text-success" />
-                    ) : (
-                      <span className="text-text-tertiary">—</span>
-                    )}
+          </Panel>
+
+          <Panel
+            title={role}
+            subtitle={detail.scope}
+            icon={UserCog}
+            action={
+              <Button
+                variant="neutral"
+                size="small"
+                iconStart={<Pencil size={16} />}
+                onClick={() => toast({ title: `已进入「${role}」权限编辑`, desc: '操作人：系统管理员', tone: 'info' })}
+              >
+                编辑权限
+              </Button>
+            }
+          >
+            <div className="grid gap-xl md:grid-cols-2">
+              <div>
+                <div className="text-video-title text-text-tertiary">可使用智能体</div>
+                <div className="mt-md flex flex-wrap gap-md">
+                  {detail.use.map((a) => (
+                    <span key={a} className="flex items-center gap-sm rounded-corner-md bg-brand-secondary px-md py-xs text-label-sm text-brand-primary">
+                      <CheckCircle2 size={14} /> {a}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <div className="text-video-title text-text-tertiary">可访问数据</div>
+                <div className="mt-md flex flex-wrap gap-md">
+                  {detail.access.map((a) => (
+                    <Badge key={a} label={a} variant="success" />
+                  ))}
+                </div>
+              </div>
+              {detail.deny.length > 0 && (
+                <div className="md:col-span-2">
+                  <div className="text-video-title text-text-tertiary">不能访问</div>
+                  <div className="mt-md flex flex-wrap gap-md">
+                    {detail.deny.map((a) => (
+                      <span key={a} className="flex items-center gap-sm rounded-corner-md bg-bg-faint px-md py-xs text-label-sm text-danger">
+                        <Lock size={14} /> {a}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </Panel>
+        </div>
+      )}
+
+      {tab === 'agent' && (
+        <Panel
+          title="权限矩阵 · 智能体 × 岗位"
+          icon={ListChecks}
+          action={<span className="text-video-title text-text-tertiary">点击单元格切换权限（管理员操作）</span>}
+        >
+          <div className="overflow-x-auto">
+            <div className="min-w-[560px]">
+              <div className="grid grid-cols-[1.8fr_repeat(4,1fr)] gap-md border-b border-border-primary pb-md text-video-title text-text-tertiary">
+                <span>智能体 \ 岗位</span>
+                {cols.map((c) => (
+                  <span key={c} className="text-center">
+                    {c}
                   </span>
                 ))}
               </div>
-            ))}
-          </div>
-          <div className="mt-lg flex flex-wrap gap-md">
-            {['本人数据', '部门数据', '项目数据', '全集团数据'].map((d, i) => (
-              <Badge key={d} label={d} variant={i < 2 ? 'success' : 'secondary'} />
-            ))}
-          </div>
-        </div>
-      </div>
-      <div className="rounded-corner-lg bg-surface-bg p-xl">
-        <div className="text-label text-text-primary">操作审计</div>
-        <div className="mt-lg flex flex-col gap-sm">
-          {[
-            ['修改 研发工程师「图纸设计智能体」权限', '系统管理员', '2026-08-21 15:48'],
-            ['王工 确认写入 PLM 参数', '王工', '2026-08-21 15:42'],
-            ['冻结质量异常批次 LOT-0819-07', '质量追溯智能体', '2026-08-21 13:42'],
-          ].map(([action, op, time]) => (
-            <div key={action} className="flex items-center justify-between rounded-corner-md bg-bg-faint p-lg text-label-sm">
-              <span className="text-text-primary">{action}</span>
-              <span className="text-video-title text-text-tertiary">
-                {op} · {time}
-              </span>
+              {matrixAgents.map((agent) => (
+                <div key={agent} className="grid grid-cols-[1.8fr_repeat(4,1fr)] items-center gap-md border-t border-border-primary py-md text-label-sm">
+                  <span className="text-text-primary">{agent}</span>
+                  {matrix[agent].map((allowed, ci) => (
+                    <span key={ci} className="flex justify-center">
+                      <button
+                        aria-label={`${agent} · ${cols[ci]}`}
+                        onClick={() => toggleCell(agent, ci)}
+                        className={`flex size-7 items-center justify-center rounded-corner-md transition-colors ${
+                          allowed ? 'bg-success text-on-brand' : 'bg-bg-faint text-text-tertiary hover:bg-bg-hover'
+                        }`}
+                      >
+                        {allowed ? <CheckCircle2 size={15} /> : <span>—</span>}
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-      </div>
+          </div>
+          {/* Dynamic confirmation bar — reflects the latest matrix change (图4). */}
+          <div className="mt-xl flex items-center gap-md rounded-corner-md bg-bg-faint p-lg text-label-sm text-success">
+            <CheckCircle2 size={16} /> 最近变更已生效 · 操作人：系统管理员 · 时间：
+            <span className="font-data">{lastChange}</span>
+          </div>
+        </Panel>
+      )}
+
+      {tab === 'data' && (
+        <Panel title="数据权限" subtitle="数据分级授权 · 最小权限原则" icon={Database}>
+          <div className="grid gap-lg md:grid-cols-2 xl:grid-cols-4">
+            {[
+              ['本人数据', '仅本人创建的任务与文件', 'success'],
+              ['部门数据', '所属部门范围内共享数据', 'success'],
+              ['项目数据', '参与项目的图纸与业务数据', 'secondary'],
+              ['全集团数据', '跨部门经营与全量业务数据', 'secondary'],
+            ].map(([name, desc, variant]) => {
+              const on = dataScope === name
+              return (
+                <button
+                  key={name}
+                  onClick={() => {
+                    setDataScope(name)
+                    toast({ title: `数据范围已切换：${name}`, desc: '操作人：系统管理员', tone: 'success' })
+                  }}
+                  className={`rounded-corner-md border p-lg text-left transition-colors ${
+                    on ? 'border-brand-primary bg-brand-secondary' : 'border-border-primary bg-bg-faint hover:bg-bg-hover'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className={`text-label-sm ${on ? 'text-brand-primary' : 'text-text-primary'}`}>{name}</span>
+                    {on ? <CheckCircle2 size={16} className="text-brand-primary" /> : <Circle size={16} className="text-text-tertiary" />}
+                  </div>
+                  <div className="mt-sm text-video-title text-text-secondary">{desc}</div>
+                  <div className="mt-md">
+                    <Badge label={variant === 'success' ? '默认授权' : '需审批'} variant={variant as 'success' | 'secondary'} />
+                  </div>
+                </button>
+              )
+            })}
+          </div>
+        </Panel>
+      )}
+
+      {tab === 'audit' && (
+        <Panel title="操作审计" subtitle="所有权限与关键业务操作留痕可查" icon={ScrollText}>
+          <div className="flex flex-col gap-sm">
+            {[
+              ['修改 研发工程师「图纸设计智能体」权限', '系统管理员', lastChange],
+              ['王工 确认写入 PLM 参数', '王工', '2026-08-21 15:42'],
+              ['冻结质量异常批次 LOT-0819-07', '质量追溯智能体', '2026-08-21 13:42'],
+              ['ERP 数据同步任务完成', '系统', '2026-08-21 14:15'],
+            ].map(([action, op, time]) => (
+              <div key={action} className="flex items-center justify-between gap-lg rounded-corner-md bg-bg-faint p-lg text-label-sm">
+                <span className="text-text-primary">{action}</span>
+                <span className="shrink-0 text-video-title text-text-tertiary">
+                  {op} · <span className="font-data">{time}</span>
+                </span>
+              </div>
+            ))}
+          </div>
+        </Panel>
+      )}
+
+      {(tab === 'user' || tab === 'dept' || tab === 'kb') && (
+        <Panel title={permTabs.find((t) => t.id === tab)?.label ?? ''} icon={Lock}>
+          <div className="flex flex-col items-center gap-md py-2xl text-center">
+            <span className="flex size-12 items-center justify-center rounded-corner-full bg-bg-faint text-text-tertiary">
+              <Lock size={22} />
+            </span>
+            <div className="text-label text-text-primary">该模块由系统管理员统一管理</div>
+            <div className="text-label-sm text-text-secondary">当前账号（研发工程师）无权访问此配置，请联系系统管理员。</div>
+          </div>
+        </Panel>
+      )}
     </div>
   )
 }
 
 function SettingsPage() {
+  const toast = useToast()
+  const [tab, setTab] = useState('app')
+  const appStats: [string, string][] = [
+    ['已上线应用', '12'],
+    ['智能体', '8'],
+    ['API 接口', '146'],
+    ['本月调用', '38.2k'],
+  ]
+  const sysStats: [string, string][] = [
+    ['服务可用率', '99.98%'],
+    ['GPU 集群', '8 节点'],
+    ['模型服务', '4'],
+    ['平均响应', '1.2s'],
+  ]
+  const apps: [string, string, string, 'success' | 'brand'][] = [
+    ['图纸设计智能体', 'v2.4.1 · 研发中心', '运行中', 'success'],
+    ['企业问数智能体', 'v3.1.0 · 经营管理部', '运行中', 'success'],
+    ['质量追溯智能体', 'v1.8.2 · 质量管理部', '运行中', 'success'],
+    ['招投标智能体', 'v1.5.0 · 市场营销部', '灰度发布', 'brand'],
+  ]
+  const services: [string, string][] = [
+    ['推理集群 GPU-A', '8 × H800 · 负载 42%'],
+    ['向量检索服务', 'Milvus · 126.8M 向量'],
+    ['大模型服务', '企业私有化部署'],
+    ['数据同步中间件', 'Kafka · 延迟 <200ms'],
+  ]
+  const stats = tab === 'app' ? appStats : sysStats
+
   return (
-    <div className="grid gap-xl md:grid-cols-2">
-      <div className="rounded-corner-lg bg-surface-bg p-xl">
-        <div className="flex size-10 items-center justify-center rounded-corner-md bg-brand-secondary text-brand-primary">
-          <LayoutGrid size={20} />
-        </div>
-        <div className="mt-lg text-heading text-text-primary">应用管理</div>
-        <div className="mt-xs text-label-sm text-text-secondary">智能体版本、数据连接器、业务应用与服务状态。</div>
-        <div className="mt-lg flex flex-col gap-sm">
-          {['智能体版本管理', '数据连接器', '业务应用', '服务状态监控'].map((item) => (
-            <div key={item} className="flex items-center justify-between rounded-corner-md bg-bg-faint p-lg text-label-sm">
-              <span className="text-text-primary">{item}</span>
-              <ArrowRight size={16} className="text-text-tertiary" />
-            </div>
-          ))}
-        </div>
+    <div className="flex flex-col gap-xl">
+      <Tabs
+        tabs={[
+          { id: 'app', label: '应用管理', icon: LayoutGrid },
+          { id: 'sys', label: '系统管理', icon: Settings },
+        ]}
+        active={tab}
+        onChange={setTab}
+      />
+
+      <div className="grid grid-cols-2 gap-xl xl:grid-cols-4">
+        {stats.map(([label, value]) => (
+          <div key={label} className="rounded-corner-lg bg-surface-bg p-xl">
+            <div className="text-label-sm text-text-secondary">{label}</div>
+            <div className="mt-md font-data text-title text-text-primary">{value}</div>
+          </div>
+        ))}
       </div>
-      <div className="rounded-corner-lg bg-surface-bg p-xl">
-        <div className="flex size-10 items-center justify-center rounded-corner-md bg-brand-secondary text-brand-primary">
-          <Settings size={20} />
-        </div>
-        <div className="mt-lg text-heading text-text-primary">系统管理</div>
-        <div className="mt-xs text-label-sm text-text-secondary">角色权限、操作审计、服务配置与安全策略。</div>
-        <div className="mt-lg flex flex-col gap-sm">
-          {['角色与权限', '操作审计日志', '服务配置', '安全与合规策略'].map((item) => (
-            <div key={item} className="flex items-center justify-between rounded-corner-md bg-bg-faint p-lg text-label-sm">
-              <span className="text-text-primary">{item}</span>
-              <ArrowRight size={16} className="text-text-tertiary" />
-            </div>
-          ))}
-        </div>
-        <Button className="mt-lg" variant="subtle" size="small" iconStart={<LogOut size={16} />}>
-          退出登录
-        </Button>
-      </div>
+
+      {tab === 'app' ? (
+        <Panel title="应用管理明细" icon={LayoutGrid}>
+          <div className="flex flex-col">
+            {apps.map(([name, meta, status, tone], i) => (
+              <div
+                key={name}
+                className={`flex items-center justify-between gap-lg py-lg ${i > 0 ? 'border-t border-border-primary' : ''}`}
+              >
+                <div className="flex items-center gap-lg">
+                  <span className="size-2 shrink-0 rounded-corner-full bg-success" />
+                  <div>
+                    <div className="text-label-sm text-text-primary">{name}</div>
+                    <div className="font-data text-video-title text-text-tertiary">{meta}</div>
+                  </div>
+                </div>
+                <Badge label={status} variant={tone} />
+              </div>
+            ))}
+          </div>
+        </Panel>
+      ) : (
+        <Panel
+          title="系统管理明细"
+          icon={Settings}
+          action={
+            <Button variant="subtle" size="small" iconStart={<LogOut size={16} />} onClick={() => toast({ title: '已触发安全退出', tone: 'info' })}>
+              退出登录
+            </Button>
+          }
+        >
+          <div className="flex flex-col">
+            {services.map(([name, meta], i) => (
+              <div
+                key={name}
+                className={`flex items-center justify-between gap-lg py-lg ${i > 0 ? 'border-t border-border-primary' : ''}`}
+              >
+                <div className="flex items-center gap-lg">
+                  <span className="size-2 shrink-0 rounded-corner-full bg-success" />
+                  <div>
+                    <div className="text-label-sm text-text-primary">{name}</div>
+                    <div className="font-data text-video-title text-text-tertiary">{meta}</div>
+                  </div>
+                </div>
+                <Status label="运行正常" />
+              </div>
+            ))}
+          </div>
+        </Panel>
+      )}
     </div>
   )
 }
