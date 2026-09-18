@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
   Avatar,
   Badge,
@@ -291,6 +291,44 @@ function StatusPill({ label, value, tone }: { label: string; value: string; tone
         <span className="text-label-sm text-text-primary">{value}</span>
       </div>
     </div>
+  )
+}
+
+/* Sectioned surface: a card whose header sits on a faint tinted band so each
+   content zone reads as its own region (the "淡淡的分区底色" the brief asks for). */
+function Panel({
+  title,
+  subtitle,
+  icon: Icon,
+  action,
+  children,
+  className = '',
+}: {
+  title: string
+  subtitle?: string
+  icon?: typeof Home
+  action?: ReactNode
+  children: ReactNode
+  className?: string
+}) {
+  return (
+    <section className={`overflow-hidden rounded-corner-lg border border-border-primary bg-surface-bg ${className}`}>
+      <div className="flex items-center justify-between gap-lg border-b border-border-primary bg-bg-faint px-xl py-lg">
+        <div className="flex items-center gap-lg">
+          {Icon && (
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-corner-md bg-brand-secondary text-brand-primary">
+              <Icon size={18} />
+            </span>
+          )}
+          <div className="min-w-0">
+            <div className="text-label text-text-primary">{title}</div>
+            {subtitle && <div className="text-video-title text-text-tertiary">{subtitle}</div>}
+          </div>
+        </div>
+        {action}
+      </div>
+      <div className="p-xl">{children}</div>
+    </section>
   )
 }
 
@@ -706,7 +744,7 @@ function Dashboard({ onAgents, onDesign, onMessages }: { onAgents: () => void; o
               <Icon size={16} className={tone} />
             </div>
             <div className="mt-lg flex items-end justify-between">
-              <div className={`text-title ${tone}`}>{value}</div>
+              <div className={`font-data text-title ${tone}`}>{value}</div>
               <Badge label={delta} variant={label === '异常预警' ? 'danger' : label === '待人工审核' ? 'warning' : 'secondary'} />
             </div>
           </div>
@@ -837,15 +875,15 @@ function Agents({ onEnter }: { onEnter: (v: View) => void }) {
                 <div className="mt-xs min-h-10 text-label-sm text-text-secondary">{desc}</div>
                 <div className="mt-lg grid grid-cols-3 gap-lg rounded-corner-md bg-bg-faint p-lg">
                   <div>
-                    <div className="text-label text-brand-primary">{calls}</div>
+                    <div className="font-data text-label text-brand-primary">{calls}</div>
                     <div className="text-video-title text-text-tertiary">今日调用</div>
                   </div>
                   <div>
-                    <div className="text-label text-text-primary">{18 + i * 6}</div>
+                    <div className="font-data text-label text-text-primary">{18 + i * 6}</div>
                     <div className="text-video-title text-text-tertiary">服务人数</div>
                   </div>
                   <div>
-                    <div className="text-label text-text-primary">14:32</div>
+                    <div className="font-data text-label text-text-primary">14:32</div>
                     <div className="text-video-title text-text-tertiary">最近运行</div>
                   </div>
                 </div>
@@ -914,11 +952,14 @@ function DesignAgent({ onApply, onSubmitTask }: { onApply: () => void; onSubmitT
     if (proc.done && phase === 'input') setPhase('results')
   }, [proc.done, phase])
 
+  // [参数项, 历史方案值, 当前需求值, 是否变化]
   const diffs: [string, string, string, boolean][] = [
     ['设计压力', plan?.pressure ?? '1.6MPa', '2.5MPa', true],
-    ['管径', plan?.dn ?? 'DN200', 'DN200', false],
-    ['材质', plan?.mat ?? '304', '304不锈钢', false],
-    ['介质', '天然气', '天然气', false],
+    ['公称管径', plan?.dn ?? 'DN200', 'DN200', false],
+    ['材质', plan?.mat ?? '304不锈钢', '304不锈钢', false],
+    ['输送介质', '天然气', '天然气', false],
+    ['设计温度', '150℃', '180℃', true],
+    ['法兰标准', 'HG/T 20592', 'HG/T 20615', true],
   ]
 
   return (
@@ -973,19 +1014,19 @@ function DesignAgent({ onApply, onSubmitTask }: { onApply: () => void; onSubmitT
                       <div className="flex items-start justify-between gap-lg">
                         <div className="min-w-0">
                           <div className="flex items-center gap-md">
-                            <span className="text-label text-text-primary">{p.id}</span>
+                            <span className="font-data text-label text-text-primary">{p.id}</span>
                             <span className="truncate text-label-sm text-text-secondary">{p.name}</span>
                           </div>
                           <div className="mt-md flex flex-wrap gap-x-xl gap-y-xs text-video-title text-text-secondary">
-                            <span>设计压力 <span className="text-text-primary">{p.pressure}</span></span>
-                            <span>管径 <span className="text-text-primary">{p.dn}</span></span>
+                            <span>设计压力 <span className="font-data text-text-primary">{p.pressure}</span></span>
+                            <span>管径 <span className="font-data text-text-primary">{p.dn}</span></span>
                             <span>材质 <span className="text-text-primary">{p.mat}</span></span>
-                            <span>年份 <span className="text-text-primary">{p.year}</span></span>
-                            <span>版本 <span className="text-text-primary">{p.ver}</span></span>
+                            <span>年份 <span className="font-data text-text-primary">{p.year}</span></span>
+                            <span>版本 <span className="font-data text-text-primary">{p.ver}</span></span>
                           </div>
                         </div>
                         <div className="flex shrink-0 flex-col items-end gap-sm">
-                          <span className="text-heading text-brand-primary">{p.sim}%</span>
+                          <span className="font-data text-heading text-brand-primary">{p.sim}%</span>
                           <span className="text-video-title text-text-tertiary">相似度</span>
                         </div>
                       </div>
@@ -1032,68 +1073,51 @@ function DesignAgent({ onApply, onSubmitTask }: { onApply: () => void; onSubmitT
 
       {phase === 'compare' && plan && (
         <div className="flex flex-col gap-xl">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-md text-heading text-text-primary">
-              <GitCompareArrows size={20} className="text-brand-primary" /> 历史方案智能对比
-            </div>
-            <Button variant="subtle" size="small" onClick={() => setPhase('results')}>
-              返回结果
-            </Button>
-          </div>
-          <div className="grid gap-xl xl:grid-cols-3">
-            <div className="rounded-corner-lg bg-surface-bg p-xl">
-              <div className="text-label-sm text-text-tertiary">历史图纸</div>
-              <div className="mt-xs text-label text-text-primary">{plan.id}</div>
-              <div className="text-video-title text-text-secondary">{plan.name} · {plan.ver}</div>
-              <div className="mt-lg flex flex-col gap-md">
-                {diffs.map(([k, from]) => (
-                  <div key={k} className="flex justify-between text-label-sm">
-                    <span className="text-text-tertiary">{k}</span>
-                    <span className="text-text-primary">{from}</span>
-                  </div>
-                ))}
+          <Panel
+            title="历史方案智能对比"
+            subtitle="AI 自动标记参数差异"
+            icon={Layers}
+            action={
+              <Button variant="subtle" size="small" onClick={() => setPhase('results')}>
+                返回结果
+              </Button>
+            }
+          >
+            {/* Reference-matched comparison table: tinted header row + row dividers,
+                data values in the monospace face, changed rows highlighted. */}
+            <div className="overflow-hidden rounded-corner-md border border-border-primary">
+              <div className="grid grid-cols-[1.1fr_1fr_1fr_0.7fr] gap-lg bg-bg-faint px-lg py-md text-video-title text-text-tertiary">
+                <span>参数项</span>
+                <span>历史方案 · {plan.id}</span>
+                <span>当前需求 · DT-20260918-042</span>
+                <span className="text-right">差异</span>
               </div>
+              {diffs.map(([k, from, to, changed], i) => (
+                <div
+                  key={k}
+                  className={`grid grid-cols-[1.1fr_1fr_1fr_0.7fr] items-center gap-lg px-lg py-lg text-label-sm ${
+                    i > 0 ? 'border-t border-border-primary' : ''
+                  } ${changed ? 'bg-bg-subtle' : ''}`}
+                >
+                  <span className="text-text-secondary">{k}</span>
+                  <span className="font-data text-text-tertiary">{from}</span>
+                  <span className={`font-data ${changed ? 'text-warning' : 'text-text-primary'}`}>{to}</span>
+                  <span className="flex justify-end">
+                    {changed ? (
+                      <Badge label="已变更" variant="warning" />
+                    ) : (
+                      <span className="text-success">
+                        <CheckCircle2 size={16} />
+                      </span>
+                    )}
+                  </span>
+                </div>
+              ))}
             </div>
-            <div className="rounded-corner-lg bg-surface-bg p-xl">
-              <div className="text-label-sm text-text-tertiary">差异标记</div>
-              <div className="mt-lg flex flex-col gap-md">
-                {diffs.map(([k, from, to, changed]) => (
-                  <div
-                    key={k}
-                    className={`flex items-center justify-between gap-md rounded-corner-md p-md text-label-sm ${
-                      changed ? 'bg-bg-subtle' : 'bg-bg-faint'
-                    }`}
-                  >
-                    <span className="text-text-secondary">{k}</span>
-                    <span className="flex items-center gap-sm">
-                      <span className="text-text-tertiary">{from}</span>
-                      <ArrowRight size={14} className={changed ? 'text-warning' : 'text-text-tertiary'} />
-                      <span className={changed ? 'text-warning' : 'text-success'}>{to}</span>
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-            <div className="rounded-corner-lg bg-surface-bg p-xl">
-              <div className="text-label-sm text-text-tertiary">当前项目需求</div>
-              <div className="mt-xs text-label text-text-primary">DT-20260918-042</div>
-              <div className="text-video-title text-text-secondary">燃气设备设计 · 新建</div>
-              <div className="mt-lg flex flex-col gap-md">
-                {diffs.map(([k, , to]) => (
-                  <div key={k} className="flex justify-between text-label-sm">
-                    <span className="text-text-tertiary">{k}</span>
-                    <span className="text-text-primary">{to}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
+          </Panel>
 
-          <div className="rounded-corner-lg bg-surface-bg p-xl">
-            <div className="flex items-center gap-md text-label text-text-primary">
-              <Sparkles size={16} className="text-brand-primary" /> AI 结论
-            </div>
-            <div className="mt-sm text-label-sm text-text-secondary">
+          <Panel title="AI 结论" subtitle="基于设计规范与历史方案的分析建议" icon={Sparkles}>
+            <div className="text-label-sm text-text-secondary">
               当前需求与历史方案 {plan.id} 整体匹配度 {plan.sim}%，建议重点调整设计压力相关参数，并重新校核壁厚及相关设计计算。
             </div>
             {advice && (
@@ -1123,7 +1147,7 @@ function DesignAgent({ onApply, onSubmitTask }: { onApply: () => void; onSubmitT
                 提交设计任务
               </Button>
             </div>
-          </div>
+          </Panel>
         </div>
       )}
     </div>
@@ -1193,7 +1217,7 @@ function DataAgent({ onGoChange }: { onGoChange: () => void }) {
                   {params.map(([k, v]) => (
                     <div key={k} className="rounded-corner-md bg-bg-faint p-lg">
                       <div className="text-video-title text-text-tertiary">{k}</div>
-                      <div className="mt-xs text-label text-text-primary">{v}</div>
+                      <div className="mt-xs font-data text-label text-text-primary">{v}</div>
                     </div>
                   ))}
                 </div>
@@ -1285,7 +1309,7 @@ function DataAgent({ onGoChange }: { onGoChange: () => void }) {
             {params.map(([k, v]) => (
               <div key={k} className="flex justify-between text-label-sm">
                 <span className="text-text-tertiary">{k}</span>
-                <span className="text-text-primary">{v}</span>
+                <span className="font-data text-text-primary">{v}</span>
               </div>
             ))}
           </div>
@@ -1381,7 +1405,7 @@ function ChangeAgent({ onDone }: { onDone: () => void }) {
             ].map(([label, value, tone]) => (
               <div key={label} className="rounded-corner-lg bg-surface-bg p-xl">
                 <div className="text-label-sm text-text-secondary">{label}</div>
-                <div className={`mt-md text-title ${tone}`}>{value}</div>
+                <div className={`mt-md font-data text-title ${tone}`}>{value}</div>
               </div>
             ))}
           </div>
@@ -1517,7 +1541,7 @@ function Knowledge() {
         {stats.map(([label, value]) => (
           <div key={label} className="rounded-corner-lg bg-surface-bg p-xl">
             <div className="text-label-sm text-text-secondary">{label}</div>
-            <div className="mt-md text-title text-text-primary">{value}</div>
+            <div className="mt-md font-data text-title text-text-primary">{value}</div>
           </div>
         ))}
       </div>
@@ -1537,7 +1561,7 @@ function Knowledge() {
               <Status label="正常" />
             </div>
             <div className="mt-lg">
-              <span className="text-title text-text-primary">{count}</span>
+              <span className="font-data text-title text-text-primary">{count}</span>
               <span className="ml-sm text-label-sm text-text-secondary">份文档</span>
             </div>
             <div className="mt-lg flex flex-col gap-sm text-label-sm">
@@ -1643,7 +1667,7 @@ function Tasks() {
             key={r[0]}
             className="grid grid-cols-[1.2fr_1.6fr_1.2fr_0.7fr_0.7fr_0.9fr_1.5fr] items-center gap-lg px-xl py-lg text-label-sm hover:bg-bg-hover"
           >
-            <span className="text-brand-primary">{r[0]}</span>
+            <span className="font-data text-brand-primary">{r[0]}</span>
             <span className="truncate text-text-primary">{r[1]}</span>
             <span className="truncate text-text-secondary">{r[2]}</span>
             <span className="text-text-secondary">{r[3]}</span>
