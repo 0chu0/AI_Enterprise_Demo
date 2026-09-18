@@ -91,7 +91,7 @@ const STORY_STAGES = ['图纸检索', '方案对比', '设计数据解析', 'PLM
 
 function StoryProgress({ current }: { current: number }) {
   return (
-    <div className="flex flex-wrap items-center gap-md rounded-corner-lg bg-surface-bg p-lg">
+    <div className="flex flex-wrap items-center gap-md rounded-corner-lg border border-border-primary bg-surface-bg p-lg">
       <span className="mr-sm flex items-center gap-md text-label-sm text-text-secondary">
         <Workflow size={16} className="text-brand-primary" /> 研发设计智能闭环
       </span>
@@ -323,8 +323,10 @@ function NavItem({ icon: Icon, label, active, onClick }: { icon: typeof Home; la
   return (
     <button
       onClick={onClick}
-      className={`flex w-full items-center gap-lg rounded-corner-md px-lg py-md text-label-sm transition-colors ${
-        active ? 'bg-brand-secondary text-brand-primary' : 'text-text-secondary hover:bg-bg-hover hover:text-text-primary'
+      className={`flex w-full items-center gap-lg rounded-corner-md border px-lg py-md text-label-sm transition-colors ${
+        active
+          ? 'border-brand-primary bg-brand-secondary text-brand-primary'
+          : 'border-transparent text-text-secondary hover:bg-bg-hover hover:text-text-primary'
       }`}
     >
       <Icon size={18} strokeWidth={1.75} />
@@ -733,8 +735,8 @@ function AppContent() {
 
       <div className="flex min-h-0 flex-1">
         {/* Labeled sidebar */}
-        <aside className="flex w-60 shrink-0 flex-col justify-between border-r border-border-primary bg-surface-bg p-lg">
-          <nav className="flex flex-col gap-xs">
+        <aside className="flex w-64 shrink-0 flex-col justify-between border-r border-border-primary bg-surface-bg p-lg">
+          <nav className="flex flex-col gap-sm">
             {nav.map((item) => (
               <NavItem
                 key={item.id}
@@ -1185,7 +1187,7 @@ function Dashboard({ onNav, onMessages }: { onNav: (v: View) => void; onMessages
     <>
       <div className="grid grid-cols-2 gap-xl xl:grid-cols-4">
         {stats.map(([label, value, delta, tone, Icon]) => (
-          <div key={label} className="rounded-corner-lg bg-surface-bg p-xl">
+          <div key={label} className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-md text-label-sm text-text-secondary">
                 <span className={`size-1.5 rounded-corner-full ${tone.replace('text-', 'bg-')}`} />
@@ -1202,7 +1204,7 @@ function Dashboard({ onNav, onMessages }: { onNav: (v: View) => void; onMessages
       </div>
 
       <div className="grid gap-xl xl:grid-cols-[1fr_340px]">
-        <div className="rounded-corner-lg bg-surface-bg p-xl">
+        <div className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
           <div className="mb-lg flex items-center justify-between">
             <div>
               <div className="text-heading text-text-primary">我的智能工作</div>
@@ -1242,7 +1244,7 @@ function Dashboard({ onNav, onMessages }: { onNav: (v: View) => void; onMessages
           </div>
         </div>
 
-        <div className="rounded-corner-lg bg-surface-bg p-xl">
+        <div className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-md text-heading text-text-primary">
               <Sparkles size={18} className="text-brand-primary" /> AI 实时动态
@@ -1265,7 +1267,7 @@ function Dashboard({ onNav, onMessages }: { onNav: (v: View) => void; onMessages
         </div>
       </div>
 
-      <div className="rounded-corner-lg bg-surface-bg p-xl">
+      <div className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
         <div className="mb-lg flex items-center justify-between">
           <div className="text-heading text-text-primary">我的常用智能体</div>
           <Button variant="subtle" size="small" onClick={onAgents}>
@@ -1315,7 +1317,7 @@ function Agents({ onEnter }: { onEnter: (v: View) => void }) {
           </div>
           <div className="grid gap-xl md:grid-cols-2 xl:grid-cols-3">
             {agents.slice(range[0], range[1]).map(([name, desc, calls, dept, source], i) => (
-              <div key={name} className="flex flex-col rounded-corner-lg bg-surface-bg p-xl">
+              <div key={name} className="flex flex-col rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
                 <div className="flex items-center justify-between">
                   <div className="flex size-10 items-center justify-center rounded-corner-md bg-brand-secondary text-brand-primary">
                     <Bot size={20} />
@@ -1418,7 +1420,7 @@ function DesignAgent({ onApply, onSubmitTask }: { onApply: () => void; onSubmitT
       {phase !== 'compare' && (
         <div className="grid gap-xl xl:grid-cols-[1fr_320px]">
           <div className="flex flex-col gap-xl">
-            <div className="rounded-corner-lg bg-surface-bg p-xl">
+            <div className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
               <div className="flex items-center gap-lg">
                 <div className="flex size-10 items-center justify-center rounded-corner-md bg-brand-secondary text-brand-primary">
                   <FileSearch size={20} />
@@ -1449,7 +1451,7 @@ function DesignAgent({ onApply, onSubmitTask }: { onApply: () => void; onSubmitT
             </div>
 
             {phase === 'results' && (
-              <div className="rounded-corner-lg bg-surface-bg p-xl">
+              <div className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
                 <div className="flex items-center justify-between">
                   <div>
                     <div className="text-heading text-text-primary">历史相似方案</div>
@@ -1516,7 +1518,7 @@ function DesignAgent({ onApply, onSubmitTask }: { onApply: () => void; onSubmitT
             )}
           </div>
 
-          <div className="rounded-corner-lg bg-surface-bg p-xl">
+          <div className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
             <div className="text-heading text-text-primary">AI 处理状态</div>
             <div className="mt-lg">
               <Stepper steps={searchSteps} idx={proc.idx < 0 ? 0 : proc.idx} />
@@ -1646,7 +1648,7 @@ function DataAgent({ onGoChange }: { onGoChange: () => void }) {
       <StoryProgress current={phase === 'done' ? 3 : 2} />
 
       {/* 智能体信息卡（模仿图3） */}
-      <div className="rounded-corner-lg bg-surface-bg p-xl">
+      <div className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
         <div className="flex flex-wrap items-center justify-between gap-lg">
           <div className="flex items-center gap-lg">
             <div className="flex size-12 items-center justify-center rounded-corner-lg bg-brand-secondary text-brand-primary">
@@ -1677,7 +1679,7 @@ function DataAgent({ onGoChange }: { onGoChange: () => void }) {
 
       {!uploaded ? (
         <div className="grid gap-xl xl:grid-cols-2">
-          <div className="rounded-corner-lg bg-surface-bg p-xl">
+          <div className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
             <div className="flex items-center gap-lg">
               <div className="flex size-10 items-center justify-center rounded-corner-md bg-brand-secondary text-brand-primary">
                 <FileUp size={20} />
@@ -1698,14 +1700,14 @@ function DataAgent({ onGoChange }: { onGoChange: () => void }) {
               <span className="text-video-title text-text-tertiary">PDF · 最大 50MB</span>
             </button>
           </div>
-          <div className="flex items-center justify-center rounded-corner-lg bg-surface-bg p-xl text-center text-label-sm text-text-tertiary">
+          <div className="flex items-center justify-center rounded-corner-lg border border-border-primary bg-surface-bg p-xl text-center text-label-sm text-text-tertiary">
             上传报告后，AI 将自动提取并校验设计参数
           </div>
         </div>
       ) : (
       <div className="grid gap-xl xl:grid-cols-[1fr_320px]">
         <div className="flex flex-col gap-xl">
-          <div className="rounded-corner-lg bg-surface-bg p-xl">
+          <div className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
             <div className="text-heading text-text-primary">上传专业计算报告</div>
             <div className="mt-lg flex items-center justify-between gap-lg rounded-corner-md border border-border-primary bg-bg-faint p-lg">
               <div className="flex items-center gap-lg">
@@ -1729,7 +1731,7 @@ function DataAgent({ onGoChange }: { onGoChange: () => void }) {
 
           {phase !== 'upload' && (
             <>
-              <div className="rounded-corner-lg bg-surface-bg p-xl">
+              <div className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
                 <div className="text-heading text-text-primary">自动识别参数</div>
                 <div className="mt-lg grid grid-cols-2 gap-lg md:grid-cols-3">
                   {params.map(([k, v]) => (
@@ -1741,7 +1743,7 @@ function DataAgent({ onGoChange }: { onGoChange: () => void }) {
                 </div>
               </div>
 
-              <div className="rounded-corner-lg bg-surface-bg p-xl">
+              <div className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
                 <div className="flex items-center justify-between">
                   <div className="text-heading text-text-primary">参数校验结果</div>
                   <Status label="与技术协议校验" tone="default" />
@@ -1796,7 +1798,7 @@ function DataAgent({ onGoChange }: { onGoChange: () => void }) {
           )}
         </div>
 
-        <div className="rounded-corner-lg bg-surface-bg p-xl">
+        <div className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
           <div className="text-heading text-text-primary">AI 处理状态</div>
           <div className="mt-lg">
             <Stepper steps={statusSteps} idx={proc.idx < 0 ? 0 : proc.done ? statusSteps.length : proc.idx} />
@@ -1882,7 +1884,7 @@ function ChangeAgent({ onDone }: { onDone: () => void }) {
     <div className="flex flex-col gap-xl">
       <StoryProgress current={4} />
 
-      <div className="rounded-corner-lg bg-surface-bg p-xl">
+      <div className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
         <div className="flex flex-wrap items-center justify-between gap-lg">
           <div>
             <div className="text-heading text-text-primary">工程变更单 EC-20260821-003</div>
@@ -1928,7 +1930,7 @@ function ChangeAgent({ onDone }: { onDone: () => void }) {
               ['中风险', '3', 'text-warning'],
               ['低风险', '2', 'text-success'],
             ].map(([label, value, tone]) => (
-              <div key={label} className="rounded-corner-lg bg-surface-bg p-xl">
+              <div key={label} className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
                 <div className="text-label-sm text-text-secondary">{label}</div>
                 <div className={`mt-md font-data text-title ${tone}`}>{value}</div>
               </div>
@@ -1943,7 +1945,7 @@ function ChangeAgent({ onDone }: { onDone: () => void }) {
                 ['mid', '库存物料（3 项）', '受影响物料需复核可用量', '建议：冻结相关批次待确认'],
                 ['mid', '生产任务（2 项）', '排程受图纸版本影响', '建议：等待新版本后重新排程'],
               ].map(([risk, title, meta, tip]) => (
-                <div key={title} className="rounded-corner-lg bg-surface-bg p-xl">
+                <div key={title} className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-md">
                       <span className={`size-2 rounded-corner-full ${riskBg(risk)}`} />
@@ -1957,7 +1959,7 @@ function ChangeAgent({ onDone }: { onDone: () => void }) {
               ))}
             </div>
 
-            <div className="rounded-corner-lg bg-surface-bg p-xl">
+            <div className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
               <div className="text-heading text-text-primary">影响关系图</div>
               <div className="mt-xs text-label-sm text-text-secondary">点击任意节点查看详细影响</div>
               {/* Custom radial impact map — kit has no graph/diagram component */}
@@ -2027,7 +2029,7 @@ function ChangeAgent({ onDone }: { onDone: () => void }) {
           </div>
 
           {phase === 'done' && (
-            <div className="rounded-corner-lg bg-surface-bg p-lg">
+            <div className="rounded-corner-lg border border-border-primary bg-surface-bg p-lg">
               <div className="flex items-center gap-md text-label text-success">
                 <CheckCircle2 size={16} /> 工程变更已完成影响分析
               </div>
@@ -2929,7 +2931,7 @@ function Knowledge() {
       </div>
       <div className="grid grid-cols-2 gap-xl xl:grid-cols-4">
         {stats.map(([label, value]) => (
-          <div key={label} className="rounded-corner-lg bg-surface-bg p-xl">
+          <div key={label} className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
             <div className="text-label-sm text-text-secondary">{label}</div>
             <div className="mt-md font-data text-title text-text-primary">{value}</div>
           </div>
@@ -2937,7 +2939,7 @@ function Knowledge() {
       </div>
       <div className="grid gap-xl md:grid-cols-2 xl:grid-cols-3">
         {libs.map(([name, count, dept, svc]) => (
-          <div key={name} className="rounded-corner-lg bg-surface-bg p-xl">
+          <div key={name} className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-lg">
                 <div className="flex size-9 items-center justify-center rounded-corner-md bg-brand-secondary text-brand-primary">
@@ -2991,7 +2993,7 @@ function DataCenter() {
   return (
     <div className="grid gap-xl md:grid-cols-2 xl:grid-cols-3">
       {sources.map(([name, desc, tone]) => (
-        <div key={name} className="rounded-corner-lg bg-surface-bg p-xl">
+        <div key={name} className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
           <div className="flex items-center justify-between">
             <Network size={20} className="text-brand-primary" />
             <Status label={tone === 'success' ? '实时同步' : '同步延迟'} tone={tone} />
@@ -3314,8 +3316,8 @@ function Permissions({ focusRole }: { focusRole?: string }) {
                 <button
                   key={r}
                   onClick={() => setRole(r)}
-                  className={`flex items-center justify-between rounded-corner-md p-lg text-left transition-colors ${
-                    role === r ? 'bg-brand-secondary' : 'bg-bg-faint hover:bg-bg-hover'
+                  className={`flex items-center justify-between rounded-corner-md border p-lg text-left transition-colors ${
+                    role === r ? 'border-brand-primary bg-brand-secondary' : 'border-border-primary bg-bg-faint hover:bg-bg-hover'
                   }`}
                 >
                   <div>
@@ -3549,7 +3551,7 @@ function SettingsPage() {
 
       <div className="grid grid-cols-2 gap-xl xl:grid-cols-4">
         {stats.map(([label, value]) => (
-          <div key={label} className="rounded-corner-lg bg-surface-bg p-xl">
+          <div key={label} className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
             <div className="text-label-sm text-text-secondary">{label}</div>
             <div className="mt-md font-data text-title text-text-primary">{value}</div>
           </div>
