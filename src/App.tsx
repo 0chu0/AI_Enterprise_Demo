@@ -1972,12 +1972,12 @@ function BarCompare() {
   return (
     <div className="flex h-40 items-end gap-md">
       {askBars.map((v, i) => (
-        <div key={i} className="flex flex-1 flex-col items-center gap-sm">
+        <div key={i} className="flex h-full flex-1 flex-col justify-end gap-sm">
           <div
             className="w-full rounded-corner-sm bg-brand-primary"
             style={{ height: `${(v / max) * 100}%` }}
           />
-          <span className="font-data text-video-title text-text-tertiary">{askMonths[i]}</span>
+          <span className="text-center font-data text-video-title text-text-tertiary">{askMonths[i]}</span>
         </div>
       ))}
     </div>
