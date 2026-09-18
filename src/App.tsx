@@ -14,9 +14,11 @@ import {
 import {
   Activity,
   AlertTriangle,
+  ArrowDown,
   ArrowRight,
   Bell,
   BookOpen,
+  Boxes,
   Bot,
   CheckCircle2,
   ChevronDown,
@@ -25,18 +27,27 @@ import {
   Clock3,
   Cpu,
   Database,
+  Factory,
   FileSearch,
   FileText,
+  FileUp,
   FolderKanban,
+  Gauge,
+  GitCompareArrows,
   Home,
+  Layers,
   LayoutGrid,
   ListChecks,
   LogOut,
   Network,
+  Package,
   Search,
+  Send,
   Settings,
   ShieldCheck,
   Sparkles,
+  Truck,
+  Users,
   Workflow,
 } from 'lucide-react'
 
@@ -45,11 +56,92 @@ type View =
   | 'dashboard'
   | 'agents'
   | 'design'
+  | 'dataAgent'
+  | 'changeAgent'
   | 'knowledge'
   | 'data'
   | 'tasks'
   | 'permissions'
   | 'settings'
+
+const STORY_STAGES = ['图纸检索', '方案对比', '设计数据解析', 'PLM 回写', '工程变更预警']
+
+function StoryProgress({ current }: { current: number }) {
+  return (
+    <div className="flex flex-wrap items-center gap-md rounded-corner-lg bg-surface-bg p-lg">
+      <span className="mr-sm flex items-center gap-md text-label-sm text-text-secondary">
+        <Workflow size={16} className="text-brand-primary" /> 研发设计智能闭环
+      </span>
+      {STORY_STAGES.map((label, i) => {
+        const done = i < current
+        const active = i === current
+        return (
+          <span key={label} className="flex items-center gap-md">
+            <span
+              className={`flex items-center gap-md rounded-corner-full px-md py-xs text-label-sm ${
+                active
+                  ? 'bg-brand-primary text-on-brand'
+                  : done
+                    ? 'bg-brand-secondary text-brand-primary'
+                    : 'bg-bg-faint text-text-tertiary'
+              }`}
+            >
+              {done ? <CheckCircle2 size={14} /> : <span className="text-video-title">{i + 1}</span>}
+              {label}
+            </span>
+            {i < STORY_STAGES.length - 1 && <ArrowRight size={14} className="text-text-tertiary" />}
+          </span>
+        )
+      })}
+    </div>
+  )
+}
+
+/* Drives the sequential "AI 正在处理" animations shared by all three agents. */
+function useProcessing(total: number, interval = 650) {
+  const [idx, setIdx] = useState(-1)
+  useEffect(() => {
+    if (idx < 0 || idx >= total) return
+    const t = setTimeout(() => setIdx((i) => i + 1), interval)
+    return () => clearTimeout(t)
+  }, [idx, total, interval])
+  return {
+    idx,
+    running: idx >= 0 && idx < total,
+    done: idx >= total,
+    start: () => setIdx(0),
+  }
+}
+
+function Stepper({ steps, idx }: { steps: string[]; idx: number }) {
+  return (
+    <ol className="flex flex-col">
+      {steps.map((step, i) => {
+        const done = i < idx
+        const active = i === idx
+        const last = i === steps.length - 1
+        return (
+          <li key={step} className="flex gap-lg">
+            <div className="flex flex-col items-center">
+              {done ? (
+                <CheckCircle2 size={18} className="text-success" />
+              ) : active ? (
+                <Clock3 size={18} className="animate-pulse text-warning" />
+              ) : (
+                <Circle size={18} className="text-text-tertiary" />
+              )}
+              {!last && <span className="my-xs w-px flex-1 bg-border-primary" />}
+            </div>
+            <div className="pb-lg">
+              <div className={`text-label-sm ${done || active ? 'text-text-primary' : 'text-text-tertiary'}`}>{step}</div>
+              <div className="text-video-title text-text-tertiary">{done ? '已完成' : active ? '正在处理…' : '等待执行'}</div>
+            </div>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
 
 const COMPANY = '华盛装备制造集团'
 
@@ -205,8 +297,6 @@ function StatusPill({ label, value, tone }: { label: string; value: string; tone
 function AppContent() {
   const { setTheme } = useTheme()
   const [view, setView] = useState<View>('login')
-  const [query, setQuery] = useState('查找设计压力2.5MPa、DN200、天然气介质、304材质的历史相似设备图纸。')
-  const [searched, setSearched] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [notice, setNotice] = useState('')
   const [msgOpen, setMsgOpen] = useState(false)
@@ -233,6 +323,8 @@ function AppContent() {
         dashboard: ['企业AI智能化工作台', '让 AI 进入研发、生产、质量、客户与经营管理全过程'],
         agents: ['智能体中心', '基于企业知识、业务数据和业务规则，为不同岗位提供 AI 工作能力'],
         design: ['图纸设计智能体', '连接历史 CAD 图纸、技术协议、设计规范与 PLM 数据'],
+        dataAgent: ['设计数据智能体', '解析专业计算报告，提取参数并与技术协议一致性校验后回写 PLM'],
+        changeAgent: ['工程变更智能体', '关联 BOM/库存/采购/在制品，预警工程变更下游业务影响'],
         knowledge: ['企业知识库', '统一管理企业知识资产，为智能体提供检索与推理依据'],
         data: ['数据中心', '统一接入 ERP / PLM / MES / WMS / CRM 业务数据'],
         tasks: ['我的任务', '所有由智能体执行的 AI 任务与人工审核记录'],
@@ -344,16 +436,12 @@ function AppContent() {
             {view === 'dashboard' && (
               <Dashboard onAgents={() => setView('agents')} onDesign={() => setView('design')} onMessages={() => setMsgOpen(true)} />
             )}
-            {view === 'agents' && <Agents onEnter={() => setView('design')} />}
+            {view === 'agents' && <Agents onEnter={(v) => setView(v)} />}
             {view === 'design' && (
-              <DesignAgent
-                query={query}
-                setQuery={setQuery}
-                searched={searched}
-                onSearch={() => setSearched(true)}
-                onApply={() => setConfirmOpen(true)}
-              />
+              <DesignAgent onApply={() => setConfirmOpen(true)} onSubmitTask={() => setView('dataAgent')} />
             )}
+            {view === 'dataAgent' && <DataAgent onGoChange={() => setView('changeAgent')} />}
+            {view === 'changeAgent' && <ChangeAgent onDone={() => setView('dashboard')} />}
             {view === 'knowledge' && <Knowledge />}
             {view === 'data' && <DataCenter />}
             {view === 'tasks' && <Tasks />}
@@ -721,7 +809,9 @@ function Dashboard({ onAgents, onDesign, onMessages }: { onAgents: () => void; o
   )
 }
 
-function Agents({ onEnter }: { onEnter: () => void }) {
+function Agents({ onEnter }: { onEnter: (v: View) => void }) {
+  const routeFor = (group: string, i: number): View | undefined =>
+    group === '研发设计' ? (['design', 'dataAgent', 'changeAgent'] as View[])[i] : undefined
   return (
     <div className="flex flex-col gap-2xl">
       <div className="flex items-center gap-lg">
@@ -777,7 +867,10 @@ function Agents({ onEnter }: { onEnter: () => void }) {
                   className="mt-lg"
                   variant={group === '研发设计' && i === 0 ? 'primary' : 'neutral'}
                   iconStart={<ArrowRight size={16} />}
-                  onClick={group === '研发设计' && i === 0 ? onEnter : undefined}
+                  onClick={() => {
+                    const r = routeFor(group, i)
+                    if (r) onEnter(r)
+                  }}
                 >
                   进入智能体
                 </Button>
@@ -790,90 +883,607 @@ function Agents({ onEnter }: { onEnter: () => void }) {
   )
 }
 
-function DesignAgent({
-  query,
-  setQuery,
-  searched,
-  onSearch,
-  onApply,
-}: {
-  query: string
-  setQuery: (v: string) => void
-  searched: boolean
-  onSearch: () => void
-  onApply: () => void
-}) {
-  const steps = ['解析设计需求', '检索企业历史图纸知识库', '参数规则过滤', '相似度匹配', '生成推荐结果']
+type HistoryPlan = {
+  id: string
+  name: string
+  sim: number
+  pressure: string
+  dn: string
+  mat: string
+  year: string
+  ver: string
+}
+
+const historyPlans: HistoryPlan[] = [
+  { id: 'GD-2024-118', name: '城西燃气调压站设备', sim: 96, pressure: '1.6MPa', dn: 'DN200', mat: '304不锈钢', year: '2024', ver: 'V3.2' },
+  { id: 'GD-2023-087', name: '华北 LNG 气化装置', sim: 94, pressure: '2.5MPa', dn: 'DN200', mat: '304不锈钢', year: '2023', ver: 'V2.1' },
+  { id: 'GD-2022-063', name: '临港天然气门站设备', sim: 91, pressure: '1.6MPa', dn: 'DN250', mat: '304不锈钢', year: '2022', ver: 'V4.0' },
+  { id: 'GD-2022-041', name: '东部储配站调压橇', sim: 88, pressure: '2.5MPa', dn: 'DN150', mat: '316L', year: '2022', ver: 'V1.4' },
+  { id: 'GD-2021-115', name: '西北输气首站设备', sim: 85, pressure: '1.6MPa', dn: 'DN200', mat: '304不锈钢', year: '2021', ver: 'V3.0' },
+]
+
+function DesignAgent({ onApply, onSubmitTask }: { onApply: () => void; onSubmitTask: () => void }) {
+  const searchSteps = ['解析设计需求', '检索企业历史图纸知识库', '参数规则过滤', '相似度匹配', '生成推荐结果']
+  const [query, setQuery] = useState('查找设计压力2.5MPa、DN200、天然气介质、304材质的历史相似设备图纸。')
+  const [phase, setPhase] = useState<'input' | 'results' | 'compare'>('input')
+  const [plan, setPlan] = useState<HistoryPlan | null>(null)
+  const [advice, setAdvice] = useState(false)
+  const proc = useProcessing(searchSteps.length)
+
+  useEffect(() => {
+    if (proc.done && phase === 'input') setPhase('results')
+  }, [proc.done, phase])
+
+  const diffs: [string, string, string, boolean][] = [
+    ['设计压力', plan?.pressure ?? '1.6MPa', '2.5MPa', true],
+    ['管径', plan?.dn ?? 'DN200', 'DN200', false],
+    ['材质', plan?.mat ?? '304', '304不锈钢', false],
+    ['介质', '天然气', '天然气', false],
+  ]
+
   return (
-    <div className="grid gap-xl xl:grid-cols-[1fr_320px]">
-      <div className="flex flex-col gap-xl">
-        <div className="rounded-corner-lg bg-surface-bg p-xl">
-          <div className="flex items-center gap-lg">
-            <div className="flex size-10 items-center justify-center rounded-corner-md bg-brand-secondary text-brand-primary">
-              <FileSearch size={20} />
+    <div className="flex flex-col gap-xl">
+      <StoryProgress current={phase === 'compare' ? 1 : 0} />
+
+      {phase !== 'compare' && (
+        <div className="grid gap-xl xl:grid-cols-[1fr_320px]">
+          <div className="flex flex-col gap-xl">
+            <div className="rounded-corner-lg bg-surface-bg p-xl">
+              <div className="flex items-center gap-lg">
+                <div className="flex size-10 items-center justify-center rounded-corner-md bg-brand-secondary text-brand-primary">
+                  <FileSearch size={20} />
+                </div>
+                <div>
+                  <div className="text-heading text-text-primary">您好，王工，需要查找什么设计方案？</div>
+                  <div className="text-label-sm text-text-secondary">
+                    请输入设计需求，例如：DN200、设计压力2.5MPa、介质天然气、材质304不锈钢
+                  </div>
+                </div>
+              </div>
+              <div className="mt-xl">
+                <InputField label="设计需求" value={query} onChange={setQuery} prefix={<Search size={16} />} />
+                <div className="mt-lg flex justify-end">
+                  <Button
+                    variant="primary"
+                    onClick={() => {
+                      setPhase('input')
+                      proc.start()
+                    }}
+                    disabled={proc.running}
+                    iconEnd={<ArrowRight size={16} />}
+                  >
+                    {proc.running ? '正在检索企业历史图纸库…' : '开始检索'}
+                  </Button>
+                </div>
+              </div>
             </div>
-            <div>
-              <div className="text-heading text-text-primary">您好，王工，需要查找什么设计方案？</div>
-              <div className="text-label-sm text-text-secondary">AI 将在经授权的历史图纸和规范中检索</div>
+
+            {phase === 'results' && (
+              <div className="rounded-corner-lg bg-surface-bg p-xl">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="text-heading text-text-primary">历史相似方案</div>
+                    <div className="mt-xs text-label-sm text-text-secondary">需求解析 → 知识库检索 → 参数规则过滤 → 相似度匹配</div>
+                  </div>
+                  <Status label="已找到 5 项" />
+                </div>
+                <div className="mt-xl flex flex-col gap-md">
+                  {historyPlans.map((p) => (
+                    <div key={p.id} className="rounded-corner-md bg-bg-faint p-lg">
+                      <div className="flex items-start justify-between gap-lg">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-md">
+                            <span className="text-label text-text-primary">{p.id}</span>
+                            <span className="truncate text-label-sm text-text-secondary">{p.name}</span>
+                          </div>
+                          <div className="mt-md flex flex-wrap gap-x-xl gap-y-xs text-video-title text-text-secondary">
+                            <span>设计压力 <span className="text-text-primary">{p.pressure}</span></span>
+                            <span>管径 <span className="text-text-primary">{p.dn}</span></span>
+                            <span>材质 <span className="text-text-primary">{p.mat}</span></span>
+                            <span>年份 <span className="text-text-primary">{p.year}</span></span>
+                            <span>版本 <span className="text-text-primary">{p.ver}</span></span>
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 flex-col items-end gap-sm">
+                          <span className="text-heading text-brand-primary">{p.sim}%</span>
+                          <span className="text-video-title text-text-tertiary">相似度</span>
+                        </div>
+                      </div>
+                      <div className="mt-lg flex items-center gap-md">
+                        <Button variant="subtle" size="small">查看图纸</Button>
+                        <Button
+                          variant="neutral"
+                          size="small"
+                          onClick={() => {
+                            setPlan(p)
+                            setAdvice(false)
+                            setPhase('compare')
+                          }}
+                        >
+                          参数对比
+                        </Button>
+                        <Button
+                          variant="primary"
+                          size="small"
+                          onClick={() => {
+                            setPlan(p)
+                            onApply()
+                          }}
+                        >
+                          复用方案
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="rounded-corner-lg bg-surface-bg p-xl">
+            <div className="text-heading text-text-primary">AI 处理状态</div>
+            <div className="mt-lg">
+              <Stepper steps={searchSteps} idx={proc.idx < 0 ? 0 : proc.idx} />
+            </div>
+            {proc.running && <div className="text-label-sm text-warning">正在检索企业历史图纸库……</div>}
+          </div>
+        </div>
+      )}
+
+      {phase === 'compare' && plan && (
+        <div className="flex flex-col gap-xl">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-md text-heading text-text-primary">
+              <GitCompareArrows size={20} className="text-brand-primary" /> 历史方案智能对比
+            </div>
+            <Button variant="subtle" size="small" onClick={() => setPhase('results')}>
+              返回结果
+            </Button>
+          </div>
+          <div className="grid gap-xl xl:grid-cols-3">
+            <div className="rounded-corner-lg bg-surface-bg p-xl">
+              <div className="text-label-sm text-text-tertiary">历史图纸</div>
+              <div className="mt-xs text-label text-text-primary">{plan.id}</div>
+              <div className="text-video-title text-text-secondary">{plan.name} · {plan.ver}</div>
+              <div className="mt-lg flex flex-col gap-md">
+                {diffs.map(([k, from]) => (
+                  <div key={k} className="flex justify-between text-label-sm">
+                    <span className="text-text-tertiary">{k}</span>
+                    <span className="text-text-primary">{from}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="rounded-corner-lg bg-surface-bg p-xl">
+              <div className="text-label-sm text-text-tertiary">差异标记</div>
+              <div className="mt-lg flex flex-col gap-md">
+                {diffs.map(([k, from, to, changed]) => (
+                  <div
+                    key={k}
+                    className={`flex items-center justify-between gap-md rounded-corner-md p-md text-label-sm ${
+                      changed ? 'bg-bg-subtle' : 'bg-bg-faint'
+                    }`}
+                  >
+                    <span className="text-text-secondary">{k}</span>
+                    <span className="flex items-center gap-sm">
+                      <span className="text-text-tertiary">{from}</span>
+                      <ArrowRight size={14} className={changed ? 'text-warning' : 'text-text-tertiary'} />
+                      <span className={changed ? 'text-warning' : 'text-success'}>{to}</span>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="rounded-corner-lg bg-surface-bg p-xl">
+              <div className="text-label-sm text-text-tertiary">当前项目需求</div>
+              <div className="mt-xs text-label text-text-primary">DT-20260918-042</div>
+              <div className="text-video-title text-text-secondary">燃气设备设计 · 新建</div>
+              <div className="mt-lg flex flex-col gap-md">
+                {diffs.map(([k, , to]) => (
+                  <div key={k} className="flex justify-between text-label-sm">
+                    <span className="text-text-tertiary">{k}</span>
+                    <span className="text-text-primary">{to}</span>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
-          <div className="mt-xl">
-            <InputField label="设计需求" value={query} onChange={setQuery} prefix={<Search size={16} />} />
-            <div className="mt-lg flex justify-end">
-              <Button variant="primary" onClick={onSearch} iconEnd={<ArrowRight size={16} />}>
-                开始检索
+
+          <div className="rounded-corner-lg bg-surface-bg p-xl">
+            <div className="flex items-center gap-md text-label text-text-primary">
+              <Sparkles size={16} className="text-brand-primary" /> AI 结论
+            </div>
+            <div className="mt-sm text-label-sm text-text-secondary">
+              当前需求与历史方案 {plan.id} 整体匹配度 {plan.sim}%，建议重点调整设计压力相关参数，并重新校核壁厚及相关设计计算。
+            </div>
+            {advice && (
+              <div className="mt-lg rounded-corner-md bg-bg-faint p-lg">
+                <div className="text-label-sm text-text-primary">设计建议</div>
+                <ul className="mt-sm flex flex-col gap-xs text-label-sm text-text-secondary">
+                  <li>· 设计压力升至 2.5MPa，筒体最小壁厚按 GB 150 重新校核（初算 +2.4mm）。</li>
+                  <li>· 连接法兰由 PN16 升级为 PN25，复核密封面与螺栓等级。</li>
+                  <li>· 保持 DN200 / 304 材质与介质天然气不变，可直接复用管路布置。</li>
+                </ul>
+                <div className="mt-lg flex flex-wrap gap-md">
+                  <span className="text-video-title text-text-tertiary">依据来源</span>
+                  {['GB 150 压力容器', `历史方案 ${plan.id}`, '技术协议库 v2', '设计规范知识库'].map((s) => (
+                    <Badge key={s} label={s} variant="secondary" />
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className="mt-lg flex flex-wrap items-center gap-md">
+              <Button variant="neutral" iconStart={<Sparkles size={16} />} onClick={() => setAdvice(true)}>
+                生成设计建议
+              </Button>
+              <Button variant="neutral" onClick={onApply}>
+                引用历史方案
+              </Button>
+              <Button variant="primary" iconEnd={<ArrowRight size={16} />} onClick={onSubmitTask}>
+                提交设计任务
               </Button>
             </div>
           </div>
         </div>
-        {searched && (
+      )}
+    </div>
+  )
+}
+
+function DataAgent({ onGoChange }: { onGoChange: () => void }) {
+  const statusSteps = ['正在解析报告', '已识别 42 项参数', '发现 3 项关键参数', '正在与技术协议进行一致性校验']
+  const [phase, setPhase] = useState<'upload' | 'result' | 'done'>('upload')
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const proc = useProcessing(statusSteps.length)
+
+  useEffect(() => {
+    if (proc.done && phase === 'upload') setPhase('result')
+  }, [proc.done, phase])
+
+  const params: [string, string][] = [
+    ['设计压力', '2.5MPa'],
+    ['许用应力', '137MPa'],
+    ['换热效率', '86.4%'],
+    ['设计温度', '180℃'],
+    ['管程压降', '0.18MPa'],
+  ]
+  const checks: [string, boolean][] = [
+    ['设计温度：一致', true],
+    ['材质：一致', true],
+    ['设计压力：一致', true],
+    ['换热效率：与历史方案存在差异', false],
+  ]
+
+  return (
+    <div className="flex flex-col gap-xl">
+      <StoryProgress current={phase === 'done' ? 3 : 2} />
+      <div className="grid gap-xl xl:grid-cols-[1fr_320px]">
+        <div className="flex flex-col gap-xl">
           <div className="rounded-corner-lg bg-surface-bg p-xl">
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="text-heading text-text-primary">历史相似方案</div>
-                <div className="mt-xs text-label-sm text-text-secondary">
-                  需求解析 → 知识库检索 → 参数规则过滤 → 相似度匹配
+            <div className="text-heading text-text-primary">上传专业计算报告</div>
+            <div className="mt-lg flex items-center justify-between gap-lg rounded-corner-md border border-border-primary bg-bg-faint p-lg">
+              <div className="flex items-center gap-lg">
+                <div className="flex size-10 items-center justify-center rounded-corner-md bg-brand-secondary text-brand-primary">
+                  <FileUp size={20} />
+                </div>
+                <div>
+                  <div className="text-label-sm text-text-primary">设备换热计算报告_HTRI_20260821.pdf</div>
+                  <div className="text-video-title text-text-tertiary">2.4 MB · HTRI 换热计算</div>
                 </div>
               </div>
-              <Status label="已找到 5 项" />
+              <Button
+                variant="primary"
+                onClick={() => {
+                  setPhase('upload')
+                  proc.start()
+                }}
+                disabled={proc.running}
+                iconStart={<Sparkles size={16} />}
+              >
+                {proc.running ? '正在解析…' : '开始解析'}
+              </Button>
             </div>
-            <div className="mt-xl flex flex-col gap-md">
-              {['GD-2024-118｜城西燃气调压站设备', 'GD-2023-087｜华北 LNG 气化装置', 'GD-2022-063｜临港天然气门站'].map(
-                (name, i) => (
-                  <div key={name} className="flex items-center justify-between gap-lg rounded-corner-md bg-bg-faint p-lg">
-                    <div>
-                      <div className="text-label text-text-primary">{name}</div>
-                      <div className="mt-xs text-label-sm text-text-secondary">DN200 · 304不锈钢 · 天然气 · 版本 V3.2</div>
+          </div>
+
+          {phase !== 'upload' && (
+            <>
+              <div className="rounded-corner-lg bg-surface-bg p-xl">
+                <div className="text-heading text-text-primary">自动识别参数</div>
+                <div className="mt-lg grid grid-cols-2 gap-lg md:grid-cols-3">
+                  {params.map(([k, v]) => (
+                    <div key={k} className="rounded-corner-md bg-bg-faint p-lg">
+                      <div className="text-video-title text-text-tertiary">{k}</div>
+                      <div className="mt-xs text-label text-text-primary">{v}</div>
                     </div>
-                    <div className="flex items-center gap-lg">
-                      <span className="text-label text-brand-primary">{96 - i * 2}%</span>
-                      <Button variant={i === 0 ? 'primary' : 'neutral'} size="small" onClick={i === 0 ? onApply : undefined}>
-                        参数对比
+                  ))}
+                </div>
+              </div>
+
+              <div className="rounded-corner-lg bg-surface-bg p-xl">
+                <div className="flex items-center justify-between">
+                  <div className="text-heading text-text-primary">参数校验结果</div>
+                  <Status label="与技术协议校验" tone="default" />
+                </div>
+                <div className="mt-lg flex flex-col gap-md">
+                  {checks.map(([label, ok]) => (
+                    <div
+                      key={label}
+                      className={`flex items-center gap-md rounded-corner-md p-lg text-label-sm ${ok ? 'bg-bg-faint' : 'bg-bg-subtle'}`}
+                    >
+                      {ok ? (
+                        <CheckCircle2 size={16} className="text-success" />
+                      ) : (
+                        <AlertTriangle size={16} className="text-warning" />
+                      )}
+                      <span className={ok ? 'text-text-primary' : 'text-warning'}>{label}</span>
+                    </div>
+                  ))}
+                </div>
+                {phase === 'result' && (
+                  <div className="mt-lg flex items-center gap-md">
+                    <Button variant="neutral">查看差异</Button>
+                    <Button variant="primary" iconStart={<ShieldCheck size={16} />} onClick={() => setConfirmOpen(true)}>
+                      确认写入 PLM
+                    </Button>
+                  </div>
+                )}
+                {phase === 'done' && (
+                  <div className="mt-lg flex flex-col gap-lg rounded-corner-md bg-bg-faint p-lg">
+                    <div className="flex items-center gap-md text-label text-success">
+                      <CheckCircle2 size={18} /> PLM 同步成功
+                    </div>
+                    <div className="flex flex-col gap-xs text-label-sm text-text-secondary">
+                      <span>同步时间：2026-08-21 15:42</span>
+                      <span>操作人：王工</span>
+                      <span>闭环：专业软件 → AI 解析 → 参数校验 → 人工确认 → PLM 回写</span>
+                    </div>
+                    <div>
+                      <Button variant="primary" iconEnd={<ArrowRight size={16} />} onClick={onGoChange}>
+                        发起工程变更
                       </Button>
                     </div>
                   </div>
-                ),
-              )}
-            </div>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+
+        <div className="rounded-corner-lg bg-surface-bg p-xl">
+          <div className="text-heading text-text-primary">AI 处理状态</div>
+          <div className="mt-lg">
+            <Stepper steps={statusSteps} idx={proc.idx < 0 ? 0 : proc.done ? statusSteps.length : proc.idx} />
+          </div>
+        </div>
+      </div>
+
+      <Modal
+        isOpen={confirmOpen}
+        onClose={() => setConfirmOpen(false)}
+        title="写入 PLM 确认"
+        size="small"
+        footer={
+          <>
+            <Button variant="neutral" onClick={() => setConfirmOpen(false)}>
+              取消
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                setConfirmOpen(false)
+                setPhase('done')
+              }}
+            >
+              确认写入
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-lg">
+          <div className="text-label text-text-primary">以下参数将写入 PLM 产品属性，是否确认？</div>
+          <div className="flex flex-col gap-sm">
+            {params.map(([k, v]) => (
+              <div key={k} className="flex justify-between text-label-sm">
+                <span className="text-text-tertiary">{k}</span>
+                <span className="text-text-primary">{v}</span>
+              </div>
+            ))}
+          </div>
+          <Checkbox label="我已确认参数校验结果与技术协议一致" defaultChecked />
+        </div>
+      </Modal>
+    </div>
+  )
+}
+
+type ImpactNode = {
+  key: string
+  label: string
+  icon: typeof Package
+  x: number
+  y: number
+  risk: 'high' | 'mid' | 'low'
+  detail: string
+}
+
+function ChangeAgent({ onDone }: { onDone: () => void }) {
+  const analysisSteps = ['读取工程变更单 EC-20260821-003', '解析变更对象', '关联 BOM', '分析库存', '分析在制品', '分析采购订单', '分析生产计划']
+  const [phase, setPhase] = useState<'trigger' | 'result' | 'done'>('trigger')
+  const [node, setNode] = useState<string | null>(null)
+  const proc = useProcessing(analysisSteps.length)
+
+  useEffect(() => {
+    if (proc.done && phase === 'trigger') setPhase('result')
+  }, [proc.done, phase])
+
+  const nodes: ImpactNode[] = [
+    { key: 'draw', label: '图纸', icon: FileText, x: 50, y: 8, risk: 'low', detail: '图纸 GD-2024-118 版本需由 V3.2 升级并重新签审。' },
+    { key: 'bom', label: 'BOM', icon: Layers, x: 88, y: 30, risk: 'mid', detail: 'BOM 中法兰、壁厚相关物料需同步更新（3 项）。' },
+    { key: 'stock', label: '库存', icon: Boxes, x: 88, y: 70, risk: 'mid', detail: '库存物料 3 项受影响，建议复核可用量。' },
+    { key: 'buy', label: '采购', icon: Package, x: 50, y: 92, risk: 'high', detail: '采购订单 PO20260818021｜压力容器法兰｜状态：已采购｜建议：暂停后续入库/使用。' },
+    { key: 'wip', label: '在制品', icon: Factory, x: 12, y: 70, risk: 'high', detail: '在制品 WO20260821008｜加工中｜建议：暂停生产并重新确认图纸版本。' },
+    { key: 'plan', label: '生产任务', icon: Truck, x: 12, y: 30, risk: 'mid', detail: '生产任务 2 项需重新排程，等待新图纸版本。' },
+    { key: 'pm', label: '项目经理', icon: Users, x: 50, y: 50, risk: 'low', detail: '项目经理需知悉变更并确认交期影响。' },
+  ]
+  const riskTone = (r: string) => (r === 'high' ? 'text-danger' : r === 'mid' ? 'text-warning' : 'text-text-secondary')
+  const riskBg = (r: string) => (r === 'high' ? 'bg-danger' : r === 'mid' ? 'bg-warning' : 'bg-brand-primary')
+  const selected = nodes.find((n) => n.key === node)
+
+  return (
+    <div className="flex flex-col gap-xl">
+      <StoryProgress current={4} />
+
+      <div className="rounded-corner-lg bg-surface-bg p-xl">
+        <div className="flex flex-wrap items-center justify-between gap-lg">
+          <div>
+            <div className="text-heading text-text-primary">工程变更单 EC-20260821-003</div>
+            <div className="mt-xs text-label-sm text-text-secondary">设备设计压力由 1.6MPa 调整为 2.5MPa</div>
+          </div>
+          <Button
+            variant="primary"
+            onClick={() => {
+              setPhase('trigger')
+              proc.start()
+            }}
+            disabled={proc.running}
+            iconStart={<Workflow size={16} />}
+          >
+            {proc.running ? '正在分析业务数据…' : '开始影响分析'}
+          </Button>
+        </div>
+        {proc.running && (
+          <div className="mt-lg flex flex-wrap items-center gap-md">
+            {analysisSteps.map((s, i) => (
+              <span key={s} className="flex items-center gap-md">
+                <span
+                  className={`flex items-center gap-sm rounded-corner-full px-md py-xs text-video-title ${
+                    i < proc.idx ? 'bg-brand-secondary text-brand-primary' : i === proc.idx ? 'bg-brand-primary text-on-brand' : 'bg-bg-faint text-text-tertiary'
+                  }`}
+                >
+                  {i < proc.idx ? <CheckCircle2 size={12} /> : null}
+                  {s.replace('分析', '').replace('关联', '').replace('读取', '').replace('解析', '')}
+                </span>
+                {i < analysisSteps.length - 1 && <ArrowDown size={12} className="rotate-[-90deg] text-text-tertiary" />}
+              </span>
+            ))}
           </div>
         )}
       </div>
-      <div className="rounded-corner-lg bg-surface-bg p-xl">
-        <div className="text-heading text-text-primary">AI 处理状态</div>
-        <div className="mt-xl flex flex-col gap-xl">
-          {steps.map((step, i) => (
-            <div key={step} className="flex gap-md">
-              <CheckCircle2 size={16} className={searched || i === 0 ? 'text-success' : 'text-text-tertiary'} />
-              <div>
-                <div className="text-label-sm text-text-primary">{step}</div>
-                <div className="text-video-title text-text-secondary">
-                  {searched ? '已完成' : i === 0 ? '正在处理' : '等待执行'}
+
+      {phase !== 'trigger' && (
+        <>
+          <div className="grid grid-cols-2 gap-xl md:grid-cols-4">
+            {[
+              ['潜在影响', '7', 'text-text-primary'],
+              ['高风险', '2', 'text-danger'],
+              ['中风险', '3', 'text-warning'],
+              ['低风险', '2', 'text-success'],
+            ].map(([label, value, tone]) => (
+              <div key={label} className="rounded-corner-lg bg-surface-bg p-xl">
+                <div className="text-label-sm text-text-secondary">{label}</div>
+                <div className={`mt-md text-title ${tone}`}>{value}</div>
+              </div>
+            ))}
+          </div>
+
+          <div className="grid gap-xl xl:grid-cols-[1fr_380px]">
+            <div className="flex flex-col gap-lg">
+              {[
+                ['high', '采购订单 PO20260818021', '物料：压力容器法兰 · 状态：已采购', '建议：暂停后续入库 / 使用'],
+                ['high', '在制品 WO20260821008', '生产状态：加工中', '建议：暂停生产并重新确认图纸版本'],
+                ['mid', '库存物料（3 项）', '受影响物料需复核可用量', '建议：冻结相关批次待确认'],
+                ['mid', '生产任务（2 项）', '排程受图纸版本影响', '建议：等待新版本后重新排程'],
+              ].map(([risk, title, meta, tip]) => (
+                <div key={title} className="rounded-corner-lg bg-surface-bg p-xl">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-md">
+                      <span className={`size-2 rounded-corner-full ${riskBg(risk)}`} />
+                      <span className="text-label text-text-primary">{title}</span>
+                    </div>
+                    <Status label={risk === 'high' ? '高风险' : '中风险'} tone={risk === 'high' ? 'danger' : 'warning'} />
+                  </div>
+                  <div className="mt-sm text-label-sm text-text-secondary">{meta}</div>
+                  <div className={`mt-xs text-label-sm ${riskTone(risk)}`}>{tip}</div>
                 </div>
+              ))}
+            </div>
+
+            <div className="rounded-corner-lg bg-surface-bg p-xl">
+              <div className="text-heading text-text-primary">影响关系图</div>
+              <div className="mt-xs text-label-sm text-text-secondary">点击任意节点查看详细影响</div>
+              {/* Custom radial impact map — kit has no graph/diagram component */}
+              <div className="relative mt-lg h-72">
+                <svg className="absolute inset-0 size-full" viewBox="0 0 100 100" preserveAspectRatio="none">
+                  {nodes.filter((n) => n.key !== 'pm').map((n) => (
+                    <line key={n.key} x1="50" y1="50" x2={n.x} y2={n.y} stroke="var(--border-primary)" strokeWidth="0.5" />
+                  ))}
+                </svg>
+                {nodes.map((n) => {
+                  const center = n.key === 'pm'
+                  return (
+                    <button
+                      key={n.key}
+                      onClick={() => setNode(n.key)}
+                      style={{ left: `${n.x}%`, top: `${n.y}%` }}
+                      className="absolute -translate-x-1/2 -translate-y-1/2"
+                    >
+                      <span
+                        className={`flex flex-col items-center gap-xs rounded-corner-md px-md py-sm text-video-title transition-colors ${
+                          center
+                            ? 'bg-brand-primary text-on-brand'
+                            : node === n.key
+                              ? 'bg-brand-secondary text-brand-primary'
+                              : 'bg-bg-faint text-text-secondary hover:bg-bg-hover'
+                        }`}
+                      >
+                        <n.icon size={16} />
+                        {center ? 'EC-...003' : n.label}
+                        {!center && <span className={`size-1.5 rounded-corner-full ${riskBg(n.risk)}`} />}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+              <div className="mt-lg rounded-corner-md bg-bg-faint p-lg text-label-sm text-text-secondary">
+                {selected ? selected.detail : '中心节点：工程变更单 EC-20260821-003。'}
               </div>
             </div>
-          ))}
-        </div>
-      </div>
+          </div>
+
+          {phase === 'result' ? (
+            <div className="flex flex-wrap items-center gap-md">
+              <Button variant="primary" iconStart={<Send size={16} />} onClick={() => setPhase('done')}>
+                通知相关人员
+              </Button>
+              <Button variant="neutral" iconStart={<FileText size={16} />}>
+                生成变更影响报告
+              </Button>
+              <Button variant="neutral" iconStart={<ShieldCheck size={16} />}>
+                确认风险处置
+              </Button>
+            </div>
+          ) : (
+            <div className="rounded-corner-lg bg-surface-bg p-xl">
+              <div className="flex items-center gap-md text-label text-success">
+                <CheckCircle2 size={18} /> 工程变更已完成影响分析
+              </div>
+              <div className="mt-md flex flex-col gap-xs text-label-sm text-text-secondary">
+                <span>7 项影响已通知研发、采购、生产与项目经理</span>
+                <span>2 项高风险任务待人工确认</span>
+                <span className="text-brand-primary">从「事后纠错」变成「事前预警」</span>
+              </div>
+              <div className="mt-lg flex flex-wrap gap-md">
+                {['研发', '采购', '生产', '项目经理'].map((r) => (
+                  <Badge key={r} label={`已通知 ${r}`} variant="success" />
+                ))}
+              </div>
+              <Button className="mt-lg" variant="primary" iconEnd={<ArrowRight size={16} />} onClick={onDone}>
+                返回工作台
+              </Button>
+            </div>
+          )}
+        </>
+      )}
     </div>
   )
 }
