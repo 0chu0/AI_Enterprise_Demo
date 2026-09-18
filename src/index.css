@@ -1,1 +1,4 @@
+@import '@figma/astraui/styles.css';
 @import 'tailwindcss';
+
+html, body, #root { min-height: 100%; }
