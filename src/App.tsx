@@ -36,7 +36,9 @@ import {
   FolderKanban,
   GitCompareArrows,
   Home,
+  KeyRound,
   Layers,
+  Loader2,
   LayoutGrid,
   ListChecks,
   Lock,
@@ -44,6 +46,7 @@ import {
   Network,
   Package,
   Pencil,
+  Phone,
   ScrollText,
   Search,
   Send,
@@ -51,6 +54,7 @@ import {
   ShieldCheck,
   Sparkles,
   Truck,
+  UserCircle,
   UserCog,
   Users,
   Workflow,
@@ -413,6 +417,10 @@ function AppContent() {
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [msgOpen, setMsgOpen] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [profileOpen, setProfileOpen] = useState(false)
+  const [logOpen, setLogOpen] = useState(false)
+  const [permFocusRole, setPermFocusRole] = useState<string | undefined>(undefined)
   const [activeMsg, setActiveMsg] = useState(messages[0].id)
   const [toasts, setToasts] = useState<Toast[]>([])
 
@@ -496,14 +504,70 @@ function AppContent() {
             <IconButton aria-label="帮助" variant="subtle" icon={<CircleHelp size={18} />} onClick={() => setHelpOpen(true)} />
           </Tooltip>
           {/* Custom user menu — kit provides no account/profile dropdown component */}
-          <button className="flex items-center gap-md rounded-corner-full py-xs pl-xs pr-md hover:bg-bg-hover">
-            <Avatar type="initial" initials="王" size="medium" shape="circle" />
-            <div className="hidden text-left leading-tight sm:block">
-              <div className="text-label-sm text-text-primary">王工</div>
-              <div className="text-video-title text-text-tertiary">研发工程师</div>
-            </div>
-            <ChevronDown size={16} className="text-text-tertiary" />
-          </button>
+          <div className="relative">
+            <button
+              onClick={() => setMenuOpen((v) => !v)}
+              className="flex items-center gap-md rounded-corner-full py-xs pl-xs pr-md hover:bg-bg-hover"
+            >
+              <Avatar type="initial" initials="王" size="medium" shape="circle" />
+              <div className="hidden text-left leading-tight sm:block">
+                <div className="text-label-sm text-text-primary">王工</div>
+                <div className="text-video-title text-text-tertiary">研发工程师</div>
+              </div>
+              <ChevronDown size={16} className={`text-text-tertiary transition-transform ${menuOpen ? 'rotate-180' : ''}`} />
+            </button>
+            {menuOpen && (
+              <>
+                <button
+                  aria-label="关闭菜单"
+                  className="fixed inset-0 z-40 cursor-default"
+                  onClick={() => setMenuOpen(false)}
+                />
+                <div className="absolute right-0 top-[calc(100%+var(--space-sm))] z-50 w-64 overflow-hidden rounded-corner-lg border border-border-primary bg-surface-bg shadow-elevation-3">
+                  <div className="border-b border-border-primary bg-bg-faint px-lg py-lg">
+                    <div className="text-label text-text-primary">王工 · 研发工程师</div>
+                    <div className="mt-xs text-video-title text-text-tertiary">研发中心 · 工艺设备室</div>
+                  </div>
+                  <div className="flex flex-col p-sm">
+                    {[
+                      ['个人设置', UserCircle, () => setProfileOpen(true)],
+                      ['我的权限', ShieldCheck, () => {
+                        setPermFocusRole('研发工程师')
+                        setView('permissions')
+                      }],
+                      ['操作日志', ScrollText, () => setLogOpen(true)],
+                    ].map(([label, Icon, action]) => (
+                      <button
+                        key={label as string}
+                        onClick={() => {
+                          setMenuOpen(false)
+                          ;(action as () => void)()
+                        }}
+                        className="flex items-center gap-lg rounded-corner-md px-lg py-md text-label-sm text-text-secondary transition-colors hover:bg-bg-hover hover:text-text-primary"
+                      >
+                        {(() => {
+                          const I = Icon as typeof Home
+                          return <I size={16} />
+                        })()}
+                        {label as string}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="border-t border-border-primary p-sm">
+                    <button
+                      onClick={() => {
+                        setMenuOpen(false)
+                        setView('login')
+                      }}
+                      className="flex w-full items-center gap-lg rounded-corner-md px-lg py-md text-label-sm text-danger transition-colors hover:bg-bg-hover"
+                    >
+                      <LogOut size={16} /> 退出登录
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </header>
 
@@ -517,7 +581,10 @@ function AppContent() {
                 icon={item.icon}
                 label={item.label}
                 active={view === item.id || (item.id === 'agents' && view === 'design')}
-                onClick={() => setView(item.id)}
+                onClick={() => {
+                  if (item.id === 'permissions') setPermFocusRole(undefined)
+                  setView(item.id)
+                }}
               />
             ))}
           </nav>
@@ -555,9 +622,7 @@ function AppContent() {
               )}
               {view === 'settings' && <Status label="运行正常" />}
             </header>
-            {view === 'dashboard' && (
-              <Dashboard onAgents={() => setView('agents')} onDesign={() => setView('design')} onMessages={() => setMsgOpen(true)} />
-            )}
+            {view === 'dashboard' && <Dashboard onNav={(v) => setView(v)} onMessages={() => setMsgOpen(true)} />}
             {view === 'agents' && <Agents onEnter={(v) => setView(v)} />}
             {view === 'design' && (
               <DesignAgent onApply={() => setConfirmOpen(true)} onSubmitTask={() => setView('dataAgent')} />
@@ -567,7 +632,7 @@ function AppContent() {
             {view === 'knowledge' && <Knowledge />}
             {view === 'data' && <DataCenter />}
             {view === 'tasks' && <Tasks />}
-            {view === 'permissions' && <Permissions />}
+            {view === 'permissions' && <Permissions key={permFocusRole ?? 'perm'} focusRole={permFocusRole} />}
             {view === 'settings' && <SettingsPage />}
           </div>
         </main>
@@ -609,6 +674,55 @@ function AppContent() {
 
       <MessageCenter isOpen={msgOpen} onClose={() => setMsgOpen(false)} active={activeMsg} setActive={setActiveMsg} />
       <HelpCenter isOpen={helpOpen} onClose={() => setHelpOpen(false)} />
+
+      {/* 个人设置 — vertical account detail list */}
+      <Modal isOpen={profileOpen} onClose={() => setProfileOpen(false)} title="个人设置" size="small">
+        <div className="flex flex-col gap-lg">
+          <div className="flex items-center gap-lg">
+            <Avatar type="initial" initials="王" size="large" shape="circle" />
+            <div>
+              <div className="text-label text-text-primary">王工</div>
+              <div className="text-video-title text-text-tertiary">研发中心 · 工艺设备室</div>
+            </div>
+          </div>
+          <div className="flex flex-col gap-sm">
+            {[
+              ['账号', 'wanggong', true],
+              ['密码', '12345678', true],
+              ['性别', '男', false],
+              ['部门', '研发', false],
+            ].map(([k, v, mono]) => (
+              <div key={k as string} className="flex items-center justify-between rounded-corner-md bg-bg-faint px-lg py-md">
+                <span className="text-label-sm text-text-tertiary">{k as string}</span>
+                <span className={`text-label-sm text-text-primary ${mono ? 'font-data' : ''}`}>{v as string}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </Modal>
+
+      {/* 操作日志 — 动作 + 时间点 */}
+      <Modal isOpen={logOpen} onClose={() => setLogOpen(false)} title="操作日志" size="small">
+        <div className="flex flex-col gap-sm">
+          {[
+            ['登录企业AI智能化平台', '09:12'],
+            ['新建设计任务 DT-20260918-042', '09:35'],
+            ['检索历史图纸相似方案', '10:20'],
+            ['上传设备换热计算报告', '11:05'],
+            ['确认写入 PLM 参数', '11:20'],
+            ['发起工程变更 EC-20260821-003', '14:28'],
+          ].map(([action, time]) => (
+            <div key={action} className="flex items-center justify-between gap-lg rounded-corner-md bg-bg-faint px-lg py-md">
+              <span className="flex items-center gap-md text-label-sm text-text-primary">
+                <span className="size-1.5 shrink-0 rounded-corner-full bg-brand-primary" />
+                {action}
+              </span>
+              <span className="shrink-0 font-data text-video-title text-text-tertiary">{time}</span>
+            </div>
+          ))}
+        </div>
+      </Modal>
+
       <ToastStack toasts={toasts} onDismiss={dismissToast} />
     </div>
     </ToastCtx.Provider>
@@ -716,8 +830,29 @@ function HelpCenter({ isOpen, onClose }: { isOpen: boolean; onClose: () => void 
 }
 
 function Login({ onLogin }: { onLogin: () => void }) {
+  const [mode, setMode] = useState<'account' | 'phone'>('account')
   const [account, setAccount] = useState('wanggong')
-  const [password, setPassword] = useState('••••••••••')
+  const [password, setPassword] = useState('12345678')
+  const [phone, setPhone] = useState('')
+  const [sentCode, setSentCode] = useState('')
+  const [code, setCode] = useState('')
+  const [loading, setLoading] = useState(false)
+
+  const phoneValid = /^\d{11}$/.test(phone)
+  const codeValid = /^\d{6}$/.test(code)
+  const canLogin = mode === 'account' ? account.length > 0 && password.length > 0 : codeValid
+
+  const sendCode = () => {
+    if (!phoneValid) return
+    setSentCode(String(Math.floor(100000 + Math.random() * 900000)))
+  }
+  const submit = () => {
+    if (!canLogin || loading) return
+    setLoading(true)
+    // 模拟服务端权限识别后再进入平台
+    setTimeout(onLogin, 1800)
+  }
+
   return (
     <div className="min-h-screen bg-surface-dark font-sans text-on-brand lg:grid lg:grid-cols-2">
       <div className="relative hidden overflow-hidden border-r border-border-primary p-2xl lg:flex lg:flex-col lg:justify-between">
@@ -771,19 +906,65 @@ function Login({ onLogin }: { onLogin: () => void }) {
             <div className="text-heading">{COMPANY}</div>
             <div className="text-label-sm text-text-secondary">ENTERPRISE AI PLATFORM</div>
           </div>
-          <div className="text-title">账号登录</div>
-          <div className="mt-xs text-label-sm text-text-secondary">请使用企业统一身份认证账号登录</div>
+          <div className="text-title">{mode === 'account' ? '账号登录' : '手机验证码登录'}</div>
+          <div className="mt-xs text-label-sm text-text-secondary">
+            {mode === 'account' ? '请使用企业统一身份认证账号登录' : '请输入手机号获取验证码后登录'}
+          </div>
           <div className="mt-2xl flex flex-col gap-xl">
-            <InputField label="企业账号" value={account} onChange={setAccount} prefix={<Bot size={16} />} />
-            <InputField label="登录密码" value={password} onChange={setPassword} prefix={<ShieldCheck size={16} />} />
-            <div className="flex items-center justify-between">
-              <Checkbox label="记住本机" defaultChecked />
-              <Button variant="subtle" size="small">
-                忘记密码
-              </Button>
-            </div>
-            <Button variant="primary" onClick={onLogin} iconEnd={<ArrowRight size={16} />}>
-              登录平台
+            {mode === 'account' ? (
+              <>
+                <InputField label="企业账号" value={account} onChange={setAccount} prefix={<Bot size={16} />} />
+                <InputField label="登录密码" value={password} onChange={setPassword} prefix={<ShieldCheck size={16} />} />
+                <div className="flex items-center justify-between">
+                  <Checkbox label="记住本机" defaultChecked />
+                  <Button variant="subtle" size="small" onClick={() => setMode('phone')}>
+                    忘记密码
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <>
+                <InputField
+                  label="手机号"
+                  value={phone}
+                  onChange={(v) => setPhone(v.replace(/\D/g, '').slice(0, 11))}
+                  placeholder="请输入 11 位手机号"
+                  prefix={<Phone size={16} />}
+                />
+                <div className="flex items-end gap-md">
+                  <div className="flex-1">
+                    <InputField
+                      label="验证码"
+                      value={code}
+                      onChange={(v) => setCode(v.replace(/\D/g, '').slice(0, 6))}
+                      placeholder="6 位验证码"
+                      prefix={<KeyRound size={16} />}
+                    />
+                  </div>
+                  <Button variant="neutral" disabled={!phoneValid} onClick={sendCode}>
+                    发送验证码
+                  </Button>
+                </div>
+                {sentCode && (
+                  <div className="flex items-center gap-md rounded-corner-md bg-bg-faint px-lg py-md text-label-sm text-text-secondary">
+                    <ShieldCheck size={16} className="text-success" /> 验证码已发送：
+                    <span className="font-data text-text-primary">{sentCode}</span>
+                    <span className="text-text-tertiary">（演示环境自动填入）</span>
+                  </div>
+                )}
+                <Button variant="subtle" size="small" onClick={() => setMode('account')}>
+                  ← 返回账号登录
+                </Button>
+              </>
+            )}
+            <Button variant="primary" onClick={submit} disabled={!canLogin || loading} iconEnd={loading ? undefined : <ArrowRight size={16} />}>
+              {loading ? (
+                <span className="flex items-center gap-md">
+                  <Loader2 size={16} className="animate-spin" /> 正在权限识别…
+                </span>
+              ) : (
+                '登录平台'
+              )}
             </Button>
           </div>
           <div className="mt-xl rounded-corner-lg border border-border-primary bg-bg-faint p-xl">
@@ -800,18 +981,20 @@ function Login({ onLogin }: { onLogin: () => void }) {
   )
 }
 
-function Dashboard({ onAgents, onDesign, onMessages }: { onAgents: () => void; onDesign: () => void; onMessages: () => void }) {
+function Dashboard({ onNav, onMessages }: { onNav: (v: View) => void; onMessages: () => void }) {
+  const onAgents = () => onNav('agents')
   const stats: [string, string, string, string, typeof Activity][] = [
     ['今日AI任务', '28', '+6', 'text-brand-primary', Activity],
     ['已完成', '24', '85.7%', 'text-success', CheckCircle2],
     ['待人工审核', '3', '需处理', 'text-warning', Clock3],
     ['异常预警', '1', '高风险', 'text-danger', AlertTriangle],
   ]
-  const tasks: [string, string, 'success' | 'warning' | 'default', string, number][] = [
-    ['图纸智能检索', '已完成', 'success', 'TK-20260821-1042 · 图纸设计智能体 · 已找到 5 个相似历史方案', 100],
-    ['技术协议参数提取', '处理中', 'warning', 'TK-20260821-1039 · 设计数据智能体 · 正在解析技术协议，共识别 42 项参数', 62],
-    ['工程变更影响分析', '待确认', 'default', 'TK-20260821-1036 · 工程变更智能体 · 发现 7 项下游影响，2 项高风险', 100],
-    ['客户邮件回复', '已完成', 'success', 'TK-20260821-1031 · 客户沟通智能体 · 英文邮件草稿已生成', 100],
+  // [标题, 状态, 色调, 描述, 进度, 跳转目标智能体]
+  const tasks: [string, string, 'success' | 'warning' | 'default', string, number, View][] = [
+    ['图纸智能检索', '已完成', 'success', 'TK-20260821-1042 · 图纸设计智能体 · 已找到 5 个相似历史方案', 100, 'design'],
+    ['技术协议参数提取', '处理中', 'warning', 'TK-20260821-1039 · 设计数据智能体 · 正在解析技术协议，共识别 42 项参数', 62, 'dataAgent'],
+    ['工程变更影响分析', '待确认', 'default', 'TK-20260821-1036 · 工程变更智能体 · 发现 7 项下游影响，2 项高风险', 100, 'changeAgent'],
+    ['客户邮件回复', '已完成', 'success', 'TK-20260821-1031 · 客户沟通智能体 · 英文邮件草稿已生成', 100, 'agents'],
   ]
   const live: [string, string, string][] = [
     ['已完成技术协议解析', '今天 14:32', 'bg-success'],
@@ -853,7 +1036,7 @@ function Dashboard({ onAgents, onDesign, onMessages }: { onAgents: () => void; o
             </Button>
           </div>
           <div className="flex flex-col gap-md">
-            {tasks.map(([title, status, tone, desc, progress], i) => (
+            {tasks.map(([title, status, tone, desc, progress, target]) => (
               <div key={title} className="rounded-corner-md bg-bg-faint p-lg">
                 <div className="flex items-center justify-between gap-lg">
                   <div className="flex min-w-0 items-center gap-lg">
@@ -868,7 +1051,7 @@ function Dashboard({ onAgents, onDesign, onMessages }: { onAgents: () => void; o
                       <div className="mt-xs truncate text-label-sm text-text-secondary">{desc}</div>
                     </div>
                   </div>
-                  <Button variant={i === 0 ? 'primary' : 'neutral'} size="small" onClick={i === 0 ? onDesign : undefined}>
+                  <Button variant={status === '处理中' ? 'primary' : 'neutral'} size="small" onClick={() => onNav(target)}>
                     {status === '已完成' ? '查看详情' : '继续处理'}
                   </Button>
                 </div>
@@ -913,24 +1096,28 @@ function Dashboard({ onAgents, onDesign, onMessages }: { onAgents: () => void; o
           </Button>
         </div>
         <div className="grid gap-xl md:grid-cols-2 xl:grid-cols-4">
-          {agents.map(([name, desc, calls], i) => (
-            <div key={name} className="rounded-corner-md bg-bg-faint p-lg">
-              <div className="flex items-center justify-between">
-                <div className="flex size-8 items-center justify-center rounded-corner-md bg-brand-secondary text-brand-primary">
-                  <Bot size={16} />
+          {agents.map(([name, desc, calls], i) => {
+            // 研发设计三体有独立页面，其余进入智能体中心
+            const route: View = ([0, 1, 2].includes(i) ? (['design', 'dataAgent', 'changeAgent'] as View[])[i] : 'agents')
+            return (
+              <div key={name} className="rounded-corner-md bg-bg-faint p-lg">
+                <div className="flex items-center justify-between">
+                  <div className="flex size-8 items-center justify-center rounded-corner-md bg-brand-secondary text-brand-primary">
+                    <Bot size={16} />
+                  </div>
+                  <Status label="运行中" />
                 </div>
-                <Status label="运行中" />
+                <div className="mt-lg text-label text-text-primary">{name}</div>
+                <div className="mt-xs min-h-10 text-label-sm text-text-secondary">{desc}</div>
+                <div className="mt-lg flex items-center justify-between">
+                  <span className="text-video-title text-text-secondary">今日调用 {calls} 次</span>
+                  <Button variant="subtle" size="small" onClick={() => onNav(route)}>
+                    进入
+                  </Button>
+                </div>
               </div>
-              <div className="mt-lg text-label text-text-primary">{name}</div>
-              <div className="mt-xs min-h-10 text-label-sm text-text-secondary">{desc}</div>
-              <div className="mt-lg flex items-center justify-between">
-                <span className="text-video-title text-text-secondary">今日调用 {calls} 次</span>
-                <Button variant="subtle" size="small" onClick={i === 0 ? onDesign : onAgents}>
-                  进入
-                </Button>
-              </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
       </div>
     </>
@@ -1245,10 +1432,18 @@ function DesignAgent({ onApply, onSubmitTask }: { onApply: () => void; onSubmitT
 }
 
 function DataAgent({ onGoChange }: { onGoChange: () => void }) {
+  const toast = useToast()
   const statusSteps = ['正在解析报告', '已识别 42 项参数', '发现 3 项关键参数', '正在与技术协议进行一致性校验']
   const [phase, setPhase] = useState<'upload' | 'result' | 'done'>('upload')
+  const [uploaded, setUploaded] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const proc = useProcessing(statusSteps.length)
+
+  const handleUpload = () => {
+    setUploaded(true)
+    proc.start()
+    toast({ title: '已上传计算报告', desc: '设备换热计算报告_HTRI_20260821.pdf · 2.4 MB', tone: 'success' })
+  }
 
   useEffect(() => {
     if (proc.done && phase === 'upload') setPhase('result')
@@ -1271,6 +1466,65 @@ function DataAgent({ onGoChange }: { onGoChange: () => void }) {
   return (
     <div className="flex flex-col gap-xl">
       <StoryProgress current={phase === 'done' ? 3 : 2} />
+
+      {/* 智能体信息卡（模仿图3） */}
+      <div className="rounded-corner-lg bg-surface-bg p-xl">
+        <div className="flex flex-wrap items-center justify-between gap-lg">
+          <div className="flex items-center gap-lg">
+            <div className="flex size-12 items-center justify-center rounded-corner-lg bg-brand-secondary text-brand-primary">
+              <Sparkles size={24} />
+            </div>
+            <div>
+              <div className="flex items-center gap-md">
+                <span className="text-heading text-text-primary">设计数据智能体</span>
+                <Status label="运行中" />
+              </div>
+              <div className="mt-xs text-label-sm text-text-secondary">
+                服务部门：研发中心 · 数据源：PLM · 技术协议库 · 知识库：HTRI/Caesar II 报告、设计规范 · 权限：研发人员
+              </div>
+            </div>
+          </div>
+          <div className="flex gap-2xl">
+            <div className="text-right">
+              <div className="font-data text-title text-text-primary">28</div>
+              <div className="text-video-title text-text-tertiary">今日调用</div>
+            </div>
+            <div className="text-right">
+              <div className="font-data text-title text-brand-primary">38</div>
+              <div className="text-video-title text-text-tertiary">服务人数</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {!uploaded ? (
+        <div className="grid gap-xl xl:grid-cols-2">
+          <div className="rounded-corner-lg bg-surface-bg p-xl">
+            <div className="flex items-center gap-lg">
+              <div className="flex size-10 items-center justify-center rounded-corner-md bg-brand-secondary text-brand-primary">
+                <FileUp size={20} />
+              </div>
+              <div>
+                <div className="text-label text-text-primary">上传专业计算报告</div>
+                <div className="text-video-title text-text-tertiary">支持 HTRI / Caesar II / ANSYS</div>
+              </div>
+            </div>
+            <button
+              onClick={handleUpload}
+              className="mt-lg flex w-full flex-col items-center gap-md rounded-corner-lg border border-dashed border-border-primary bg-bg-faint py-2xl transition-colors hover:bg-bg-hover"
+            >
+              <span className="flex size-12 items-center justify-center rounded-corner-full bg-brand-secondary text-brand-primary">
+                <FileUp size={22} />
+              </span>
+              <span className="text-label text-text-primary">点击上传计算报告</span>
+              <span className="text-video-title text-text-tertiary">PDF · 最大 50MB</span>
+            </button>
+          </div>
+          <div className="flex items-center justify-center rounded-corner-lg bg-surface-bg p-xl text-center text-label-sm text-text-tertiary">
+            上传报告后，AI 将自动提取并校验设计参数
+          </div>
+        </div>
+      ) : (
       <div className="grid gap-xl xl:grid-cols-[1fr_320px]">
         <div className="flex flex-col gap-xl">
           <div className="rounded-corner-lg bg-surface-bg p-xl">
@@ -1285,17 +1539,13 @@ function DataAgent({ onGoChange }: { onGoChange: () => void }) {
                   <div className="text-video-title text-text-tertiary">2.4 MB · HTRI 换热计算</div>
                 </div>
               </div>
-              <Button
-                variant="primary"
-                onClick={() => {
-                  setPhase('upload')
-                  proc.start()
-                }}
-                disabled={proc.running}
-                iconStart={<Sparkles size={16} />}
-              >
-                {proc.running ? '正在解析…' : '开始解析'}
-              </Button>
+              {proc.running ? (
+                <span className="flex items-center gap-md text-label-sm text-warning">
+                  <Loader2 size={16} className="animate-spin" /> 正在解析…
+                </span>
+              ) : (
+                <Status label="解析完成" />
+              )}
             </div>
           </div>
 
@@ -1370,6 +1620,7 @@ function DataAgent({ onGoChange }: { onGoChange: () => void }) {
           </div>
         </div>
       </div>
+      )}
 
       <Modal
         isOpen={confirmOpen}
@@ -1816,7 +2067,7 @@ const matrixInit: Record<string, boolean[]> = {
   客户经营智能体: [false, false, true, true],
 }
 
-function Permissions() {
+function Permissions({ focusRole }: { focusRole?: string }) {
   const toast = useToast()
   const permTabs = [
     { id: 'user', label: '用户管理', icon: Users, locked: true },
@@ -1829,7 +2080,7 @@ function Permissions() {
   ]
   const cols = ['研发', '质量', '销售', '管理']
   const [tab, setTab] = useState('role')
-  const [role, setRole] = useState('系统管理员')
+  const [role, setRole] = useState(focusRole && roleDetails[focusRole] ? focusRole : '系统管理员')
   const [matrix, setMatrix] = useState(matrixInit)
   const [lastChange, setLastChange] = useState('2026-08-21 15:48')
   const detail = roleDetails[role]
