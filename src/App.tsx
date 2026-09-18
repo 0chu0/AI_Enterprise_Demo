@@ -16,6 +16,7 @@ import {
   AlertTriangle,
   ArrowDown,
   ArrowRight,
+  BarChart3,
   Bell,
   BookOpen,
   Boxes,
@@ -29,20 +30,24 @@ import {
   Clock3,
   Cpu,
   Database,
+  Download,
   Factory,
   FileSearch,
   FileText,
   FileUp,
   FolderKanban,
+  FolderOpen,
   GitCompareArrows,
   Home,
   KeyRound,
   Layers,
+  LineChart,
   Loader2,
   LayoutGrid,
   ListChecks,
   Lock,
   LogOut,
+  Mail,
   Network,
   Package,
   Pencil,
@@ -53,7 +58,9 @@ import {
   Settings,
   ShieldCheck,
   Sparkles,
+  Target,
   Truck,
+  Upload,
   UserCircle,
   UserCog,
   Users,
@@ -68,6 +75,11 @@ type View =
   | 'design'
   | 'dataAgent'
   | 'changeAgent'
+  | 'askAgent'
+  | 'customerAgent'
+  | 'bidAgent'
+  | 'commAgent'
+  | 'qualityAgent'
   | 'knowledge'
   | 'data'
   | 'tasks'
@@ -155,6 +167,13 @@ function Stepper({ steps, idx }: { steps: string[]; idx: number }) {
 
 const COMPANY = '华盛装备制造集团'
 
+/* 跟随本机系统时间，格式 YYYY-MM-DD HH:mm */
+function fmtNow(): string {
+  const d = new Date()
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
+}
+
 const agents = [
   ['图纸设计智能体', '基于历史 CAD 图纸与设计规范，检索并复用相似设计方案', '36', '研发中心', 'PLM'],
   ['设计数据智能体', '解析专业计算报告，提取参数并与技术协议一致性校验后回写 PLM', '28', '研发中心', 'PLM · 技术协议库'],
@@ -171,6 +190,18 @@ const agentGroups: { group: string; accent: string; range: [number, number] }[] 
   { group: '经营管理', accent: 'bg-success', range: [3, 5] },
   { group: '商务协同', accent: 'bg-warning', range: [5, 7] },
   { group: '质量管理', accent: 'bg-danger', range: [7, 8] },
+]
+
+/* Global route for each of the 8 agents (index-aligned with the `agents` array). */
+const agentRoutes: View[] = [
+  'design',
+  'dataAgent',
+  'changeAgent',
+  'askAgent',
+  'customerAgent',
+  'bidAgent',
+  'commAgent',
+  'qualityAgent',
 ]
 
 type FlowStep = { label: string; status: 'done' | 'active' | 'wait' }
@@ -453,6 +484,11 @@ function AppContent() {
         design: ['图纸设计智能体', '连接历史 CAD 图纸、技术协议、设计规范与 PLM 数据'],
         dataAgent: ['设计数据智能体', '解析专业计算报告，提取参数并与技术协议一致性校验后回写 PLM'],
         changeAgent: ['工程变更智能体', '关联 BOM/库存/采购/在制品，预警工程变更下游业务影响'],
+        askAgent: ['企业问数智能体', '自然语言查询经营数据，联动 ERP / MES / 财务系统生成分析'],
+        customerAgent: ['客户经营智能体', '综合合同、毛利、回款、订单频次评估客户价值并预测机会'],
+        bidAgent: ['招投标智能体', '识别资格、评分、技术参数与废标风险，辅助商务/技术标编制'],
+        commAgent: ['客户沟通智能体', '基于 PLM 参数与订单进度自动生成专业客户回复'],
+        qualityAgent: ['质量追溯智能体', '贯通原料批次、工序、检验与出库，异常自动冻结'],
         knowledge: ['企业知识库', '统一管理企业知识资产，为智能体提供检索与推理依据'],
         data: ['数据中心', '统一接入 ERP / PLM / MES / WMS / CRM 业务数据'],
         tasks: ['我的任务', '所有由智能体执行的 AI 任务与人工审核记录'],
@@ -580,7 +616,11 @@ function AppContent() {
                 key={item.id}
                 icon={item.icon}
                 label={item.label}
-                active={view === item.id || (item.id === 'agents' && view === 'design')}
+                active={
+                  view === item.id ||
+                  (item.id === 'agents' &&
+                    ['design', 'dataAgent', 'changeAgent', 'askAgent', 'customerAgent', 'bidAgent', 'commAgent', 'qualityAgent'].includes(view))
+                }
                 onClick={() => {
                   if (item.id === 'permissions') setPermFocusRole(undefined)
                   setView(item.id)
@@ -629,6 +669,11 @@ function AppContent() {
             )}
             {view === 'dataAgent' && <DataAgent onGoChange={() => setView('changeAgent')} />}
             {view === 'changeAgent' && <ChangeAgent onDone={() => setView('dashboard')} />}
+            {view === 'askAgent' && <AskAgent />}
+            {view === 'customerAgent' && <CustomerAgent onComm={() => setView('commAgent')} />}
+            {view === 'bidAgent' && <BidAgent />}
+            {view === 'commAgent' && <CommAgent />}
+            {view === 'qualityAgent' && <QualityAgent onTasks={() => setView('tasks')} />}
             {view === 'knowledge' && <Knowledge />}
             {view === 'data' && <DataCenter />}
             {view === 'tasks' && <Tasks />}
@@ -1097,8 +1142,7 @@ function Dashboard({ onNav, onMessages }: { onNav: (v: View) => void; onMessages
         </div>
         <div className="grid gap-xl md:grid-cols-2 xl:grid-cols-4">
           {agents.map(([name, desc, calls], i) => {
-            // 研发设计三体有独立页面，其余进入智能体中心
-            const route: View = ([0, 1, 2].includes(i) ? (['design', 'dataAgent', 'changeAgent'] as View[])[i] : 'agents')
+            const route: View = agentRoutes[i]
             return (
               <div key={name} className="rounded-corner-md bg-bg-faint p-lg">
                 <div className="flex items-center justify-between">
@@ -1125,8 +1169,6 @@ function Dashboard({ onNav, onMessages }: { onNav: (v: View) => void; onMessages
 }
 
 function Agents({ onEnter }: { onEnter: (v: View) => void }) {
-  const routeFor = (group: string, i: number): View | undefined =>
-    group === '研发设计' ? (['design', 'dataAgent', 'changeAgent'] as View[])[i] : undefined
   return (
     <div className="flex flex-col gap-2xl">
       <div className="flex items-center gap-lg">
@@ -1182,10 +1224,7 @@ function Agents({ onEnter }: { onEnter: (v: View) => void }) {
                   className="mt-lg"
                   variant={group === '研发设计' && i === 0 ? 'primary' : 'neutral'}
                   iconStart={<ArrowRight size={16} />}
-                  onClick={() => {
-                    const r = routeFor(group, i)
-                    if (r) onEnter(r)
-                  }}
+                  onClick={() => onEnter(agentRoutes[range[0] + i])}
                 >
                   进入智能体
                 </Button>
@@ -1853,6 +1892,857 @@ function ChangeAgent({ onDone }: { onDone: () => void }) {
   )
 }
 
+/* Shared agent header card (智能体信息卡) reused by the 5 quick-demo agents. */
+function AgentHeader({
+  icon: Icon,
+  name,
+  meta,
+  calls,
+  users,
+}: {
+  icon: typeof Home
+  name: string
+  meta: string
+  calls: string
+  users: string
+}) {
+  return (
+    <div className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
+      <div className="flex flex-wrap items-center justify-between gap-lg">
+        <div className="flex items-center gap-lg">
+          <div className="flex size-12 items-center justify-center rounded-corner-lg bg-brand-secondary text-brand-primary">
+            <Icon size={24} />
+          </div>
+          <div>
+            <div className="flex items-center gap-md">
+              <span className="text-heading text-text-primary">{name}</span>
+              <Status label="运行中" />
+            </div>
+            <div className="mt-xs text-label-sm text-text-secondary">{meta}</div>
+          </div>
+        </div>
+        <div className="flex gap-2xl">
+          <div className="text-right">
+            <div className="font-data text-title text-text-primary">{calls}</div>
+            <div className="text-video-title text-text-tertiary">今日调用</div>
+          </div>
+          <div className="text-right">
+            <div className="font-data text-title text-brand-primary">{users}</div>
+            <div className="text-video-title text-text-tertiary">服务人数</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/* ── 企业问数智能体 ───────────────────────────────────────── */
+const askMonths = ['01', '02', '03', '04', '05', '06', '07', '08']
+const askOutput = [1120, 900, 1180, 1320, 1290, 1560, 1520, 1680] // 产量趋势
+const askSales = [820, 640, 900, 1080, 1050, 1240, 1300, 1360] // 销售额趋势
+const askBars = [1120, 900, 1420, 1580, 1480, 1780, 1700, 1960] // 各产品线销售额对比
+const askLines: [string, string, string, string, string][] = [
+  ['调压设备', '486', '¥ 6,842 万', '27.4%', '103%'],
+  ['计量橇装', '372', '¥ 5,120 万', '24.8%', '96%'],
+  ['换热设备', '298', '¥ 4,336 万', '25.6%', '91%'],
+  ['储配设备', '204', '¥ 2,902 万', '26.0%', '88%'],
+]
+
+function LineTrend() {
+  const w = 320
+  const h = 150
+  const max = 2000
+  const pts = (arr: number[]) =>
+    arr
+      .map((v, i) => `${(i / (arr.length - 1)) * w},${h - (v / max) * h}`)
+      .join(' ')
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} className="h-40 w-full" preserveAspectRatio="none">
+      {[0.25, 0.5, 0.75].map((g) => (
+        <line key={g} x1="0" y1={h * g} x2={w} y2={h * g} stroke="var(--border-primary)" strokeWidth="0.5" />
+      ))}
+      <polyline points={pts(askOutput)} fill="none" stroke="var(--brand-primary)" strokeWidth="2.5" />
+      <polyline points={pts(askSales)} fill="none" stroke="var(--success)" strokeWidth="2.5" />
+    </svg>
+  )
+}
+
+function BarCompare() {
+  const max = 2000
+  return (
+    <div className="flex h-40 items-end gap-md">
+      {askBars.map((v, i) => (
+        <div key={i} className="flex flex-1 flex-col items-center gap-sm">
+          <div
+            className="w-full rounded-corner-sm bg-brand-primary"
+            style={{ height: `${(v / max) * 100}%` }}
+          />
+          <span className="font-data text-video-title text-text-tertiary">{askMonths[i]}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function AskAgent() {
+  const toast = useToast()
+  const [query, setQuery] = useState('查询 2026 年 8 月各产品线产量、销售额、毛利率和预算完成情况。')
+  const [phase, setPhase] = useState<'input' | 'loading' | 'result'>('input')
+  const chips = ['各产品线毛利率', '预算完成率排名', '同比增长', '库存周转']
+  const stats: [string, string, string, 'success' | 'brand'][] = [
+    ['总产量', '1,360 台', '+15.3%', 'success'],
+    ['销售额', '¥ 1.92 亿', '+13.6%', 'success'],
+    ['综合毛利率', '26.1%', '+1.4pp', 'success'],
+    ['预算完成率', '96.4%', '达标', 'brand'],
+  ]
+
+  const run = () => {
+    setPhase('loading')
+    toast({ title: '正在联动业务系统…', desc: 'ERP · MES · 财务系统', tone: 'info' })
+    setTimeout(() => {
+      setPhase('result')
+      toast({ title: '经营分析已生成', desc: '已联动 ERP / MES / 财务系统', tone: 'success' })
+    }, 1400)
+  }
+
+  return (
+    <div className="flex flex-col gap-xl">
+      <AgentHeader
+        icon={BarChart3}
+        name="企业问数智能体"
+        meta="服务部门：经营管理部 · 数据源：ERP·MES·财务 · 知识库：经营指标口径、财务科目 · 权限：管理人员"
+        calls="214"
+        users="96"
+      />
+
+      <div className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
+        <div className="flex flex-col gap-lg md:flex-row md:items-end">
+          <div className="flex-1">
+            <InputField label="自然语言问题" value={query} onChange={setQuery} prefix={<Search size={16} />} />
+          </div>
+          <Button variant="primary" iconStart={<Sparkles size={16} />} disabled={phase === 'loading'} onClick={run}>
+            {phase === 'loading' ? '正在问数…' : '问数'}
+          </Button>
+        </div>
+        <div className="mt-lg flex flex-wrap gap-md">
+          {chips.map((c) => (
+            <button
+              key={c}
+              onClick={() => setQuery(`查询 2026 年 8 月${c}情况。`)}
+              className="rounded-corner-full bg-bg-faint px-lg py-sm text-label-sm text-text-secondary transition-colors hover:bg-bg-hover hover:text-text-primary"
+            >
+              {c}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {phase !== 'result' ? (
+        <div className="flex min-h-64 items-center justify-center rounded-corner-lg border border-border-primary bg-surface-bg p-2xl text-center text-label-sm text-text-tertiary">
+          {phase === 'loading' ? (
+            <span className="flex items-center gap-md text-warning">
+              <Loader2 size={18} className="animate-spin" /> AI 正在联动 ERP / MES / 财务系统…
+            </span>
+          ) : (
+            '输入自然语言问题，AI 将自动联动业务系统生成分析'
+          )}
+        </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-xl xl:grid-cols-4">
+            {stats.map(([label, value, delta, tone]) => (
+              <div key={label} className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
+                <div className="text-label-sm text-text-secondary">{label}</div>
+                <div className="mt-md font-data text-title text-text-primary">{value}</div>
+                <div className="mt-md">
+                  <Badge label={delta} variant={tone === 'brand' ? 'brand' : 'success'} />
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="grid gap-xl xl:grid-cols-2">
+            <Panel title="月度产量 / 销售额趋势" icon={LineChart}>
+              <LineTrend />
+              <div className="mt-lg flex items-center gap-xl text-video-title text-text-secondary">
+                <span className="flex items-center gap-sm">
+                  <span className="size-2 rounded-corner-full bg-brand-primary" /> 产量（台）
+                </span>
+                <span className="flex items-center gap-sm">
+                  <span className="size-2 rounded-corner-full bg-success" /> 销售额（万元）
+                </span>
+              </div>
+            </Panel>
+            <Panel title="各产品线销售额对比" icon={BarChart3}>
+              <BarCompare />
+            </Panel>
+          </div>
+
+          <Panel
+            title="产品线明细"
+            icon={Database}
+            action={<span className="text-video-title text-text-tertiary">数据来源：ERP · MES · 财务系统</span>}
+          >
+            <div className="overflow-x-auto">
+              <div className="min-w-[560px]">
+                <div className="grid grid-cols-[1.4fr_1fr_1.2fr_1fr_1.2fr] gap-lg border-b border-border-primary pb-md text-video-title text-text-tertiary">
+                  <span>产品线</span>
+                  <span>产量(台)</span>
+                  <span>销售额</span>
+                  <span>毛利率</span>
+                  <span>预算完成率</span>
+                </div>
+                {askLines.map(([name, qty, sales, gross, budget]) => {
+                  const pct = Math.min(parseInt(budget), 100)
+                  return (
+                    <div
+                      key={name}
+                      className="grid grid-cols-[1.4fr_1fr_1.2fr_1fr_1.2fr] items-center gap-lg border-t border-border-primary py-lg text-label-sm"
+                    >
+                      <span className="text-text-primary">{name}</span>
+                      <span className="font-data text-text-secondary">{qty}</span>
+                      <span className="font-data text-text-primary">{sales}</span>
+                      <span className="font-data text-success">{gross}</span>
+                      <span className="flex items-center gap-md">
+                        <span className="h-1.5 flex-1 overflow-hidden rounded-corner-full bg-bg-subtle">
+                          <span className="block h-full rounded-corner-full bg-brand-primary" style={{ width: `${pct}%` }} />
+                        </span>
+                        <span className="font-data text-text-secondary">{budget}</span>
+                      </span>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+            <div className="mt-lg rounded-corner-md bg-bg-faint p-lg text-label-sm text-text-secondary">
+              <span className="text-text-primary">数据解释：</span>8 月总产量 1,360 台，同比 +15.3%；销售额 ¥1.92 亿，同比 +13.6%；综合毛利率 26.1%，环比 +1.4pp；预算完成率 96.4%，已达标。调压设备毛利率最高（27.4%）且预算超额完成（103%）。
+            </div>
+          </Panel>
+        </>
+      )}
+    </div>
+  )
+}
+
+/* ── 客户经营智能体 ───────────────────────────────────────── */
+function CustomerAgent({ onComm }: { onComm: () => void }) {
+  const toast = useToast()
+  const [name, setName] = useState('华东燃气集团有限公司')
+  const [phase, setPhase] = useState<'input' | 'result'>('input')
+  const [saveOpen, setSaveOpen] = useState(false)
+  const [folder, setFolder] = useState('桌面/客户维护')
+  const metrics: [string, string][] = [
+    ['历史合同额', '¥ 2.86 亿'],
+    ['累计毛利', '¥ 6,240 万'],
+    ['合作年限', '9 年'],
+    ['回款率', '98.2%'],
+    ['近 12 月订单', '34 单'],
+    ['售后工单', '2 起 · 已闭环'],
+  ]
+  const analysis = [
+    '客户综合价值评定为 A 级，属核心战略客户',
+    '回款稳定、复购率高，建议列入重点维护名单',
+    '预测未来 3 个月存在新增采购机会（LNG 二期扩建）',
+  ]
+
+  return (
+    <div className="flex flex-col gap-xl">
+      <AgentHeader
+        icon={Target}
+        name="客户经营智能体"
+        meta="服务部门：市场营销部 · 数据源：CRM·ERP · 知识库：客户档案、合同库 · 权限：销售/管理"
+        calls="17"
+        users="22"
+      />
+
+      <div className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
+        <div className="flex flex-col gap-lg md:flex-row md:items-end">
+          <div className="flex-1">
+            <InputField label="客户名称" value={name} onChange={setName} prefix={<Target size={16} />} />
+          </div>
+          <Button variant="primary" iconStart={<BarChart3 size={16} />} onClick={() => { setPhase('result'); toast({ title: '客户价值评估完成', desc: `${name} · 综合价值 A 级`, tone: 'success' }) }}>
+            评估价值
+          </Button>
+        </div>
+      </div>
+
+      {phase === 'result' && (
+        <>
+          <div className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
+            <div className="flex flex-wrap items-center justify-between gap-lg">
+              <div className="flex items-center gap-lg">
+                <Avatar type="initial" initials="A" size="large" shape="square" />
+                <div>
+                  <div className="text-heading text-text-primary">{name}</div>
+                  <div className="mt-xs text-label-sm text-text-secondary">客户综合价值评级 · 核心战略客户</div>
+                </div>
+              </div>
+              <span className="flex items-center gap-md rounded-corner-full bg-brand-secondary px-lg py-sm text-label-sm text-success">
+                <CheckCircle2 size={16} /> 建议重点维护
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-xl xl:grid-cols-3">
+            {metrics.map(([label, value]) => (
+              <div key={label} className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
+                <div className="text-label-sm text-text-secondary">{label}</div>
+                <div className="mt-md font-data text-heading text-text-primary">{value}</div>
+              </div>
+            ))}
+          </div>
+
+          <Panel
+            title="AI 综合分析"
+            icon={Sparkles}
+            action={<span className="text-video-title text-text-tertiary">数据来源：CRM · ERP</span>}
+          >
+            <ol className="flex flex-col gap-md">
+              {analysis.map((a, i) => (
+                <li key={a} className="flex items-center gap-lg rounded-corner-md bg-bg-faint p-lg">
+                  <span className="flex size-6 shrink-0 items-center justify-center rounded-corner-full bg-brand-secondary font-data text-video-title text-brand-primary">
+                    {i + 1}
+                  </span>
+                  <span className="text-label-sm text-text-primary">{a}</span>
+                </li>
+              ))}
+            </ol>
+            <div className="mt-lg flex flex-wrap items-center gap-md">
+              <Button variant="primary" iconStart={<Target size={16} />} onClick={() => setSaveOpen(true)}>
+                生成维护计划
+              </Button>
+              <Button variant="neutral" iconStart={<Mail size={16} />} onClick={onComm}>
+                发起客户沟通
+              </Button>
+            </div>
+          </Panel>
+        </>
+      )}
+
+      {/* 模拟下载：弹出存储路径选择 */}
+      <Modal
+        isOpen={saveOpen}
+        onClose={() => setSaveOpen(false)}
+        title="保存客户维护计划"
+        size="small"
+        footer={
+          <>
+            <Button variant="neutral" onClick={() => setSaveOpen(false)}>
+              取消
+            </Button>
+            <Button
+              variant="primary"
+              iconStart={<Download size={16} />}
+              onClick={() => {
+                setSaveOpen(false)
+                toast({ title: '客户维护计划.pdf 已保存', desc: `存储位置：${folder}`, tone: 'success' })
+              }}
+            >
+              保存
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-lg">
+          <div className="flex items-center gap-md rounded-corner-md bg-bg-faint p-lg">
+            <span className="flex size-9 items-center justify-center rounded-corner-md bg-bg-faint text-danger">
+              <FileText size={18} />
+            </span>
+            <div>
+              <div className="text-label-sm text-text-primary">客户维护计划.pdf</div>
+              <div className="font-data text-video-title text-text-tertiary">1.2 MB · PDF</div>
+            </div>
+          </div>
+          <div>
+            <div className="text-video-title text-text-tertiary">选择存储位置</div>
+            <div className="mt-md flex flex-col gap-sm">
+              {['桌面/客户维护', '文档/客户资料', '下载'].map((f) => (
+                <button
+                  key={f}
+                  onClick={() => setFolder(f)}
+                  className={`flex items-center justify-between rounded-corner-md p-lg text-label-sm transition-colors ${
+                    folder === f ? 'bg-brand-secondary text-brand-primary' : 'bg-bg-faint text-text-secondary hover:bg-bg-hover'
+                  }`}
+                >
+                  <span className="flex items-center gap-md">
+                    <FolderOpen size={16} /> {f}
+                  </span>
+                  {folder === f && <CheckCircle2 size={16} />}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </Modal>
+    </div>
+  )
+}
+
+/* ── 招投标智能体 ───────────────────────────────────────── */
+function BidAgent() {
+  const toast = useToast()
+  const [phase, setPhase] = useState<'empty' | 'uploaded' | 'parsing' | 'result'>('empty')
+  const stats: [string, string, 'brand' | 'danger'][] = [
+    ['12', '资格要求', 'brand'],
+    ['18', '评分标准', 'brand'],
+    ['36', '技术参数', 'brand'],
+    ['5', '废标风险', 'danger'],
+  ]
+  const aiSteps = ['解析招标文件结构', '提取资格/评分/技术条款', '商务标生成', '技术标生成', '合规检查', '生成响应风险提示']
+  const gen: [string, string][] = [
+    ['商务标生成', '已生成 · 12 个章节'],
+    ['技术标生成', '已生成 · 36 项技术参数逐条响应'],
+    ['合规检查', '12 项资格要求全部满足'],
+  ]
+
+  const parse = () => {
+    setPhase('parsing')
+    setTimeout(() => {
+      setPhase('result')
+      toast({ title: '招标文件解析完成', desc: '识别资格 12 / 评分 18 / 技术参数 36 · 废标风险 5', tone: 'success' })
+    }, 1400)
+  }
+
+  return (
+    <div className="flex flex-col gap-xl">
+      <AgentHeader
+        icon={FileText}
+        name="招投标智能体"
+        meta="服务部门：市场营销部 · 数据源：投标知识库 · 知识库：投标模板、资质证照、案例库 · 权限：商务/研发"
+        calls="12"
+        users="18"
+      />
+
+      <div className="grid gap-xl xl:grid-cols-[380px_1fr]">
+        <div className="flex flex-col gap-xl">
+          <Panel title="上传招标文件" icon={Upload}>
+            {phase === 'empty' ? (
+              <button
+                onClick={() => {
+                  setPhase('uploaded')
+                  toast({ title: '已上传招标文件', desc: '某燃气设备采购项目招标文件.pdf · 4.1 MB', tone: 'success' })
+                }}
+                className="flex w-full flex-col items-center gap-md rounded-corner-lg border border-dashed border-border-primary bg-bg-faint py-2xl transition-colors hover:bg-bg-hover"
+              >
+                <span className="flex size-12 items-center justify-center rounded-corner-full bg-brand-secondary text-brand-primary">
+                  <Upload size={22} />
+                </span>
+                <span className="text-label text-text-primary">上传招标文件</span>
+                <span className="text-video-title text-text-tertiary">PDF / DOCX</span>
+              </button>
+            ) : (
+              <div className="flex flex-col gap-lg">
+                <div className="flex items-center gap-lg rounded-corner-md border border-border-primary bg-bg-faint p-lg">
+                  <span className="flex size-10 items-center justify-center rounded-corner-md bg-bg-faint text-danger">
+                    <FileText size={20} />
+                  </span>
+                  <div>
+                    <div className="text-label-sm text-text-primary">某燃气设备采购项目招标文件.pdf</div>
+                    <div className="font-data text-video-title text-text-tertiary">4.1 MB</div>
+                  </div>
+                </div>
+                {phase === 'uploaded' && (
+                  <Button variant="primary" iconStart={<Sparkles size={16} />} onClick={parse}>
+                    解析条款
+                  </Button>
+                )}
+                {phase === 'parsing' && (
+                  <span className="flex items-center gap-md text-label-sm text-warning">
+                    <Loader2 size={16} className="animate-spin" /> 正在解析招标文件…
+                  </span>
+                )}
+              </div>
+            )}
+          </Panel>
+
+          {phase === 'result' && (
+            <Panel title="AI 处理状态" icon={Sparkles}>
+              <div className="flex flex-col gap-md">
+                {aiSteps.map((s) => (
+                  <div key={s} className="flex items-center gap-md text-label-sm text-text-primary">
+                    <CheckCircle2 size={16} className="text-success" /> {s}
+                  </div>
+                ))}
+              </div>
+            </Panel>
+          )}
+        </div>
+
+        {phase === 'result' ? (
+          <div className="flex flex-col gap-xl">
+            <div className="grid grid-cols-2 gap-xl xl:grid-cols-4">
+              {stats.map(([value, label, tone]) => (
+                <div key={label} className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
+                  <div className={`font-data text-title ${tone === 'danger' ? 'text-danger' : 'text-brand-primary'}`}>{value}</div>
+                  <div className="mt-xs text-label-sm text-text-secondary">{label}</div>
+                </div>
+              ))}
+            </div>
+
+            <Panel title="标书自动生成" icon={FileText}>
+              <div className="flex flex-col">
+                {gen.map(([title, meta], i) => (
+                  <div
+                    key={title}
+                    className={`flex items-center justify-between gap-lg py-lg ${i > 0 ? 'border-t border-border-primary' : ''}`}
+                  >
+                    <div className="flex items-center gap-lg">
+                      <span className="size-2 shrink-0 rounded-corner-full bg-success" />
+                      <div>
+                        <div className="text-label-sm text-text-primary">{title}</div>
+                        <div className="text-video-title text-text-tertiary">{meta}</div>
+                      </div>
+                    </div>
+                    <Button variant="neutral" size="small" onClick={() => toast({ title: `已打开「${title}」`, tone: 'info' })}>
+                      查看
+                    </Button>
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-lg rounded-corner-md border border-border-primary bg-bg-faint p-lg">
+                <div className="flex items-center gap-md text-label-sm text-warning">
+                  <AlertTriangle size={16} /> 发现 2 项技术响应风险，请人工确认
+                </div>
+                <ul className="mt-md flex flex-col gap-xs text-label-sm text-text-secondary">
+                  <li>· 第 4.3 条「设计压力 ≥ 2.5MPa」我方标准型号为 1.6MPa，需选用加强型</li>
+                  <li>· 第 6.2 条「交货期 ≤ 45 天」当前产能测算为 52 天，存在偏差</li>
+                </ul>
+              </div>
+
+              <div className="mt-lg flex flex-wrap items-center gap-md">
+                <Button variant="primary" iconStart={<ShieldCheck size={16} />} onClick={() => toast({ title: '已将风险转发至产研组', tone: 'success' })}>
+                  确认并处理风险
+                </Button>
+                <Button variant="neutral" iconStart={<Download size={16} />} onClick={() => toast({ title: '投标文件已导出', desc: '某燃气设备采购项目投标文件.docx', tone: 'success' })}>
+                  导出投标文件
+                </Button>
+              </div>
+            </Panel>
+          </div>
+        ) : (
+          <div className="flex min-h-64 items-center justify-center rounded-corner-lg border border-border-primary bg-surface-bg p-2xl text-center text-label-sm text-text-tertiary">
+            上传招标文件后自动解析条款
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/* ── 客户沟通智能体 ───────────────────────────────────────── */
+const commReplyFormal = `Dear Mr. Chen,
+
+Thank you for your inquiry regarding the DN200 gas regulating skid.
+
+We are pleased to confirm the following:
+• Design pressure: 2.5 MPa (working pressure 2.0 MPa)
+• Material: S30408 (304) stainless steel, fully compliant with your specification
+• Delivery date: within 42 working days after contract confirmation (Order No. SO-20260821-014, currently in production planning)
+
+Please feel free to contact us should you require the technical datasheet or inspection plan.
+
+Best regards,
+Li Min — Overseas Sales, Huasheng Equipment Group`
+const commReplyBrief = `Dear Mr. Chen,
+
+Confirmed for the DN200 gas regulating skid:
+• Design pressure 2.5 MPa (working 2.0 MPa)
+• Material S30408 (304) stainless steel — compliant
+• Delivery: 42 working days after contract (Order SO-20260821-014)
+
+Datasheet available on request.
+
+Best regards,
+Li Min — Huasheng Equipment Group`
+
+function CommAgent() {
+  const toast = useToast()
+  const [tone, setTone] = useState<'正式' | '简洁'>('正式')
+  const [sendOpen, setSendOpen] = useState(false)
+  const [email, setEmail] = useState('')
+  const canSend = /\d/.test(email) && email.includes('@')
+
+  return (
+    <div className="flex flex-col gap-xl">
+      <AgentHeader
+        icon={Mail}
+        name="客户沟通智能体"
+        meta="服务部门：海外事业部 · 数据源：PLM·ERP · 知识库：历史客户邮件、产品参数 · 权限：销售人员"
+        calls="41"
+        users="24"
+      />
+
+      <div className="grid gap-xl xl:grid-cols-2">
+        <Panel
+          title="客户来信"
+          subtitle="East China Gas Group · Michael Chen"
+          icon={Mail}
+          action={<Badge label="英文" variant="secondary" />}
+        >
+          <div className="whitespace-pre-line text-label-sm leading-relaxed text-text-secondary">
+{`Dear supplier,
+
+We are reviewing the DN200 gas regulating skid for our LNG project. Please confirm the delivery date and the design/working pressure of the equipment, and whether the material complies with 304 stainless steel.
+
+Best regards,
+Michael Chen — East China Gas Group`}
+          </div>
+          <div className="mt-lg border-t border-border-primary pt-lg text-video-title text-text-tertiary">
+            收到时间：今天 14:12 · 关联订单 <span className="font-data">SO-20260821-014</span>
+          </div>
+        </Panel>
+
+        <Panel
+          title="AI 生成回复"
+          subtitle={`语气：${tone}`}
+          icon={Sparkles}
+          action={
+            <div className="flex items-center gap-sm">
+              {(['正式', '简洁'] as const).map((t) => (
+                <button
+                  key={t}
+                  onClick={() => setTone(t)}
+                  className={`rounded-corner-md px-md py-xs text-label-sm transition-colors ${
+                    tone === t ? 'bg-brand-secondary text-brand-primary' : 'text-text-tertiary hover:text-text-primary'
+                  }`}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+          }
+        >
+          <div className="whitespace-pre-line text-label-sm leading-relaxed text-text-primary">
+            {tone === '正式' ? commReplyFormal : commReplyBrief}
+          </div>
+          <div className="mt-lg flex flex-wrap items-center gap-md border-t border-border-primary pt-lg">
+            <span className="text-video-title text-text-tertiary">数据来源：</span>
+            {['PLM 产品参数', 'ERP 订单进度', '历史客户邮件'].map((s) => (
+              <Badge key={s} label={s} variant="secondary" />
+            ))}
+          </div>
+          <div className="mt-lg flex flex-wrap items-center gap-md">
+            <Button variant="neutral" iconStart={<GitCompareArrows size={16} />} onClick={() => toast({ title: '已重新生成回复', tone: 'info' })}>
+              重新生成
+            </Button>
+            <Button
+              variant="neutral"
+              iconStart={<Pencil size={16} />}
+              onClick={() => {
+                const next = tone === '正式' ? '简洁' : '正式'
+                setTone(next)
+                toast({ title: `语气已调整为「${next}」`, tone: 'info' })
+              }}
+            >
+              修改语气
+            </Button>
+            <Button variant="primary" iconStart={<Send size={16} />} onClick={() => setSendOpen(true)}>
+              人工确认并发送
+            </Button>
+          </div>
+        </Panel>
+      </div>
+
+      <Modal
+        isOpen={sendOpen}
+        onClose={() => setSendOpen(false)}
+        title="请输入对方邮箱"
+        size="small"
+        footer={
+          <>
+            <Button variant="neutral" onClick={() => setSendOpen(false)}>
+              取消
+            </Button>
+            <Button
+              variant="primary"
+              iconStart={<Send size={16} />}
+              disabled={!canSend}
+              onClick={() => {
+                setSendOpen(false)
+                toast({ title: '已发送至对方邮箱', desc: email, tone: 'success' })
+                setEmail('')
+              }}
+            >
+              发送
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-lg">
+          <InputField label="对方邮箱" value={email} onChange={setEmail} placeholder="name@company.com" prefix={<Mail size={16} />} />
+          <div className="text-video-title text-text-tertiary">识别到数字与 @ 后即可发送。</div>
+        </div>
+      </Modal>
+    </div>
+  )
+}
+
+/* ── 质量追溯智能体 ───────────────────────────────────────── */
+type TraceStep = { title: string; meta: string; code: string; err?: boolean }
+const traceChain: TraceStep[] = [
+  { title: '原材料批次', meta: '304 板材 · 宝钢 · 复验合格', code: 'LOT-30408-2606-11' },
+  { title: '入库', meta: 'WMS 入库 · 质检放行', code: 'IN-20260610-088' },
+  { title: '生产工序', meta: '下料→成型→焊接→热处理', code: 'WO20260712006' },
+  { title: '检验报告', meta: 'RT 100% · 合格', code: 'QC-20260805-231' },
+  { title: '成品', meta: '调压设备 DN200 · 入库', code: 'SN202608210038' },
+  { title: '出库', meta: '发往华东 LNG 项目', code: 'OUT-20260819-044' },
+]
+const NORMAL_SN = 'SN202608210038'
+const ABNORMAL_SN = 'SN202608199999'
+
+function QualityAgent({ onTasks }: { onTasks: () => void }) {
+  const toast = useToast()
+  const [sn, setSn] = useState(NORMAL_SN)
+  const [phase, setPhase] = useState<'input' | 'loading' | 'result'>('input')
+  const [abnormal, setAbnormal] = useState(false)
+  const [notifyOpen, setNotifyOpen] = useState(false)
+
+  const trace = () => {
+    const isBad = sn.trim() === ABNORMAL_SN
+    setPhase('loading')
+    setTimeout(() => {
+      setAbnormal(isBad)
+      setPhase('result')
+      toast(
+        isBad
+          ? { title: '检测到质量异常', desc: '异常批次已自动冻结', tone: 'warning' }
+          : { title: '追溯完成 · 全链合格', desc: sn, tone: 'success' },
+      )
+    }, 1200)
+  }
+
+  const chain: TraceStep[] = abnormal
+    ? traceChain.map((s, i) => (i === 0 ? { ...s, meta: '304 板材 · 复验硬度超标 · 不合格', err: true } : s))
+    : traceChain
+
+  return (
+    <div className="flex flex-col gap-xl">
+      <AgentHeader
+        icon={Network}
+        name="质量追溯智能体"
+        meta="服务部门：质量管理部 · 数据源：MES·WMS · 知识库：质量标准、检验规范 · 权限：质量人员"
+        calls="53"
+        users="27"
+      />
+
+      <div className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
+        <div className="flex flex-col gap-lg md:flex-row md:items-end">
+          <div className="flex-1">
+            <InputField label="产品序列号" value={sn} onChange={setSn} prefix={<Search size={16} />} />
+          </div>
+          <Button variant="primary" iconStart={<Search size={16} />} disabled={phase === 'loading'} onClick={trace}>
+            {phase === 'loading' ? '正在追溯…' : '追溯'}
+          </Button>
+        </div>
+        <div className="mt-lg flex flex-wrap gap-xl text-label-sm">
+          <button onClick={() => setSn(NORMAL_SN)} className="text-text-secondary hover:text-text-primary">
+            正常样例 <span className="font-data text-text-primary">{NORMAL_SN}</span>
+          </button>
+          <button onClick={() => setSn(ABNORMAL_SN)} className="text-danger hover:opacity-80">
+            异常样例 <span className="font-data">{ABNORMAL_SN}</span>
+          </button>
+        </div>
+      </div>
+
+      {phase === 'loading' && (
+        <div className="flex min-h-40 items-center justify-center rounded-corner-lg border border-border-primary bg-surface-bg p-2xl text-warning">
+          <span className="flex items-center gap-md">
+            <Loader2 size={18} className="animate-spin" /> 正在贯通原料批次、工序、检验与出库记录…
+          </span>
+        </div>
+      )}
+
+      {phase === 'result' && (
+        <Panel
+          title="质量追溯链"
+          subtitle={`产品序列号 ${sn}`}
+          icon={Network}
+          action={
+            abnormal ? (
+              <Badge label="发现异常" variant="danger" />
+            ) : (
+              <span className="flex items-center gap-md rounded-corner-full bg-brand-secondary px-lg py-sm text-label-sm text-success">
+                <CheckCircle2 size={16} /> 全链合格
+              </span>
+            )
+          }
+        >
+          <ol className="flex flex-col gap-md">
+            {chain.map((s) => (
+              <li
+                key={s.title}
+                className={`flex items-center justify-between gap-lg rounded-corner-md border p-lg ${
+                  s.err ? 'border-danger bg-bg-faint' : 'border-border-primary bg-bg-faint'
+                }`}
+              >
+                <div className="flex items-center gap-lg">
+                  <span className={`flex size-7 shrink-0 items-center justify-center rounded-corner-full ${s.err ? 'bg-danger text-on-brand' : 'bg-success text-on-brand'}`}>
+                    {s.err ? <X size={15} /> : <CheckCircle2 size={15} />}
+                  </span>
+                  <div>
+                    <div className="text-label text-text-primary">{s.title}</div>
+                    <div className={`text-video-title ${s.err ? 'text-danger' : 'text-text-tertiary'}`}>{s.meta}</div>
+                  </div>
+                </div>
+                <span className="font-data text-label-sm text-brand-primary">{s.code}</span>
+              </li>
+            ))}
+          </ol>
+
+          {abnormal && (
+            <div className="mt-xl rounded-corner-md border border-danger bg-bg-faint p-lg">
+              <div className="flex items-center gap-md text-label text-danger">
+                <AlertTriangle size={18} /> 检测到质量异常，系统已自动冻结
+              </div>
+              <ul className="mt-md flex flex-col gap-xs text-label-sm text-text-secondary">
+                <li>· 异常批次 <span className="font-data text-text-primary">LOT-0819-07</span> 已在 WMS 自动冻结</li>
+                <li>· 已禁止该批次生产领用 / 发货</li>
+                <li>· 已关联 3 个在制品、1 个成品待复检</li>
+              </ul>
+              <div className="mt-lg flex flex-wrap items-center gap-md">
+                <Button variant="primary" iconStart={<AlertTriangle size={16} />} onClick={() => setNotifyOpen(true)}>
+                  通知质量处置
+                </Button>
+                <Button variant="neutral" iconStart={<ListChecks size={16} />} onClick={onTasks}>
+                  查看关联任务
+                </Button>
+              </div>
+            </div>
+          )}
+        </Panel>
+      )}
+
+      <Modal
+        isOpen={notifyOpen}
+        onClose={() => setNotifyOpen(false)}
+        title="通知质量处置"
+        size="small"
+        footer={
+          <>
+            <Button variant="neutral" onClick={() => setNotifyOpen(false)}>
+              取消
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                setNotifyOpen(false)
+                toast({ title: '已通知质检组', desc: '异常批次 LOT-0819-07 处置流程已发起', tone: 'success' })
+              }}
+            >
+              确认通知
+            </Button>
+          </>
+        }
+      >
+        <div className="text-label-sm text-text-secondary">
+          是否将异常批次 <span className="font-data text-text-primary">LOT-0819-07</span> 通知到质检组进行处置？通知后将发起质量处置流程并留痕。
+        </div>
+      </Modal>
+    </div>
+  )
+}
+
 function Knowledge() {
   const stats: [string, string][] = [
     ['知识库总数', '7'],
@@ -2243,12 +3133,12 @@ function Permissions({ focusRole }: { focusRole?: string }) {
   const [tab, setTab] = useState('role')
   const [role, setRole] = useState(focusRole && roleDetails[focusRole] ? focusRole : '系统管理员')
   const [matrix, setMatrix] = useState(matrixInit)
-  const [lastChange, setLastChange] = useState('2026-08-21 15:48')
+  const [lastChange, setLastChange] = useState(fmtNow)
   const detail = roleDetails[role]
 
   const toggleCell = (agent: string, ci: number) => {
     setMatrix((m) => ({ ...m, [agent]: m[agent].map((v, i) => (i === ci ? !v : v)) }))
-    const now = '2026-08-21 15:48'
+    const now = fmtNow()
     setLastChange(now)
     toast({ title: '权限变更成功', desc: `操作人：系统管理员 · 时间：${now}`, tone: 'success' })
   }
