@@ -1877,7 +1877,10 @@ function Permissions() {
                 variant="neutral"
                 size="small"
                 iconStart={<Pencil size={16} />}
-                onClick={() => toast({ title: `已进入「${role}」权限编辑`, desc: '操作人：系统管理员', tone: 'info' })}
+                onClick={() => {
+                  setTab('agent')
+                  toast({ title: `已进入「${role}」权限编辑`, desc: '操作人：系统管理员 · 请在权限矩阵中调整', tone: 'info' })
+                }}
               >
                 编辑权限
               </Button>
