@@ -1832,7 +1832,6 @@ function Permissions() {
   const [role, setRole] = useState('系统管理员')
   const [matrix, setMatrix] = useState(matrixInit)
   const [lastChange, setLastChange] = useState('2026-08-21 15:48')
-  const [dataScope, setDataScope] = useState('部门数据')
   const detail = roleDetails[role]
 
   const toggleCell = (agent: string, ci: number) => {
@@ -1967,39 +1966,49 @@ function Permissions() {
       )}
 
       {tab === 'data' && (
-        <Panel title="数据权限" subtitle="数据分级授权 · 最小权限原则" icon={Database}>
-          <div className="grid gap-lg md:grid-cols-2 xl:grid-cols-4">
-            {[
-              ['本人数据', '仅本人创建的任务与文件', 'success'],
-              ['部门数据', '所属部门范围内共享数据', 'success'],
-              ['项目数据', '参与项目的图纸与业务数据', 'secondary'],
-              ['全集团数据', '跨部门经营与全量业务数据', 'secondary'],
-            ].map(([name, desc, variant]) => {
-              const on = dataScope === name
-              return (
-                <button
-                  key={name}
-                  onClick={() => {
-                    setDataScope(name)
-                    toast({ title: `数据范围已切换：${name}`, desc: '操作人：系统管理员', tone: 'success' })
-                  }}
-                  className={`rounded-corner-md border p-lg text-left transition-colors ${
-                    on ? 'border-brand-primary bg-brand-secondary' : 'border-border-primary bg-bg-faint hover:bg-bg-hover'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className={`text-label-sm ${on ? 'text-brand-primary' : 'text-text-primary'}`}>{name}</span>
-                    {on ? <CheckCircle2 size={16} className="text-brand-primary" /> : <Circle size={16} className="text-text-tertiary" />}
+        <div className="grid gap-xl xl:grid-cols-2">
+          <Panel title="数据权限层级" subtitle="数据分级授权 · 最小权限原则（仅查看）" icon={Database}>
+            <div className="flex flex-col gap-md">
+              {[
+                ['L1', '本人数据', '仅本人创建 / 负责的数据', '研发 / 质量'],
+                ['L2', '部门数据', '本部门范围内数据', '部门主管'],
+                ['L3', '项目数据', '所参与项目的数据', '项目成员'],
+                ['L4', '全集团数据', '全集团经营与业务数据', '管理层'],
+              ].map(([lvl, name, desc, who]) => (
+                <div key={lvl} className="flex items-center gap-lg rounded-corner-md bg-bg-faint p-lg">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-corner-md bg-brand-secondary font-data text-label-sm text-brand-primary">
+                    {lvl}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-label-sm text-text-primary">{name}</div>
+                    <div className="text-video-title text-text-tertiary">{desc}</div>
                   </div>
-                  <div className="mt-sm text-video-title text-text-secondary">{desc}</div>
-                  <div className="mt-md">
-                    <Badge label={variant === 'success' ? '默认授权' : '需审批'} variant={variant as 'success' | 'secondary'} />
-                  </div>
-                </button>
-              )
-            })}
-          </div>
-        </Panel>
+                  <span className="shrink-0 rounded-corner-md bg-bg-subtle px-md py-xs text-video-title text-text-secondary">{who}</span>
+                </div>
+              ))}
+            </div>
+          </Panel>
+
+          <Panel title="角色 × 数据范围" icon={ShieldCheck}>
+            <div className="flex flex-col">
+              {([
+                ['系统管理员', '全集团数据', 'danger'],
+                ['研发工程师', '本人 / 项目数据', 'brand'],
+                ['质量工程师', '部门数据', 'brand'],
+                ['管理人员', '全集团经营数据', 'danger'],
+              ] as [string, string, 'danger' | 'brand'][]).map(([r, scope, tone], i) => (
+                <div key={r} className={`flex items-center justify-between gap-lg py-lg ${i > 0 ? 'border-t border-border-primary' : ''}`}>
+                  <span className="text-label-sm text-text-primary">{r}</span>
+                  <Badge label={scope} variant={tone} />
+                </div>
+              ))}
+            </div>
+            {/* 王工（研发工程师）身份下数据权限只读，不能越权变更。 */}
+            <div className="mt-lg flex items-center gap-md rounded-corner-md bg-bg-faint p-lg text-video-title text-text-tertiary">
+              <Lock size={14} /> 当前身份：研发工程师（王工）· 数据范围授权由系统管理员统一管理，不可自助变更。
+            </div>
+          </Panel>
+        </div>
       )}
 
       {tab === 'audit' && (
