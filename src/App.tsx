@@ -1866,12 +1866,12 @@ function ChangeAgent({ onDone }: { onDone: () => void }) {
   }, [proc.done, phase])
 
   const nodes: ImpactNode[] = [
-    { key: 'draw', label: '图纸', icon: FileText, x: 50, y: 8, risk: 'low', detail: '图纸 GD-2024-118 版本需由 V3.2 升级并重新签审。' },
-    { key: 'bom', label: 'BOM', icon: Layers, x: 88, y: 30, risk: 'mid', detail: 'BOM 中法兰、壁厚相关物料需同步更新（3 项）。' },
-    { key: 'stock', label: '库存', icon: Boxes, x: 88, y: 70, risk: 'mid', detail: '库存物料 3 项受影响，建议复核可用量。' },
-    { key: 'buy', label: '采购', icon: Package, x: 50, y: 92, risk: 'high', detail: '采购订单 PO20260818021｜压力容器法兰｜状态：已采购｜建议：暂停后续入库/使用。' },
-    { key: 'wip', label: '在制品', icon: Factory, x: 12, y: 70, risk: 'high', detail: '在制品 WO20260821008｜加工中｜建议：暂停生产并重新确认图纸版本。' },
-    { key: 'plan', label: '生产任务', icon: Truck, x: 12, y: 30, risk: 'mid', detail: '生产任务 2 项需重新排程，等待新图纸版本。' },
+    { key: 'draw', label: '图纸', icon: FileText, x: 50, y: 14, risk: 'low', detail: '图纸 GD-2024-118 版本需由 V3.2 升级并重新签审。' },
+    { key: 'bom', label: 'BOM', icon: Layers, x: 84, y: 33, risk: 'mid', detail: 'BOM 中法兰、壁厚相关物料需同步更新（3 项）。' },
+    { key: 'stock', label: '库存', icon: Boxes, x: 84, y: 67, risk: 'mid', detail: '库存物料 3 项受影响，建议复核可用量。' },
+    { key: 'buy', label: '采购', icon: Package, x: 50, y: 86, risk: 'high', detail: '采购订单 PO20260818021｜压力容器法兰｜状态：已采购｜建议：暂停后续入库/使用。' },
+    { key: 'wip', label: '在制品', icon: Factory, x: 16, y: 67, risk: 'high', detail: '在制品 WO20260821008｜加工中｜建议：暂停生产并重新确认图纸版本。' },
+    { key: 'plan', label: '生产任务', icon: Truck, x: 16, y: 33, risk: 'mid', detail: '生产任务 2 项需重新排程，等待新图纸版本。' },
     { key: 'pm', label: '项目经理', icon: Users, x: 50, y: 50, risk: 'low', detail: '项目经理需知悉变更并确认交期影响。' },
   ]
   const riskTone = (r: string) => (r === 'high' ? 'text-danger' : r === 'mid' ? 'text-warning' : 'text-text-secondary')
@@ -1961,7 +1961,7 @@ function ChangeAgent({ onDone }: { onDone: () => void }) {
               <div className="text-heading text-text-primary">影响关系图</div>
               <div className="mt-xs text-label-sm text-text-secondary">点击任意节点查看详细影响</div>
               {/* Custom radial impact map — kit has no graph/diagram component */}
-              <div className="relative mt-lg h-72">
+              <div className="relative mt-lg h-80">
                 <svg className="absolute inset-0 size-full" viewBox="0 0 100 100" preserveAspectRatio="none">
                   {nodes.filter((n) => n.key !== 'pm').map((n) => (
                     <line key={n.key} x1="50" y1="50" x2={n.x} y2={n.y} stroke="var(--border-primary)" strokeWidth="0.5" />
