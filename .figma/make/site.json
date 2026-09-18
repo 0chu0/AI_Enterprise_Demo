@@ -1,1 +1,10 @@
-{}
+{
+  "description": "Create professional documents with customizable covers for manufacturing companies, enhancing branding and presentation for business needs.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
