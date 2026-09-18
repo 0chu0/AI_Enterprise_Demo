@@ -452,6 +452,126 @@ function ToastStack({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id: nu
   )
 }
 
+/* Header quick-search: pick 智能体 or 任务, then live-match. Agents autocomplete + jump;
+   tasks match 所属智能体/发起人 and list inline (no navigation). */
+function HeaderSearch({ onNavigate }: { onNavigate: (v: View) => void }) {
+  const [q, setQ] = useState('')
+  const [cat, setCat] = useState<'agent' | 'task'>('agent')
+  const [open, setOpen] = useState(false)
+  const query = q.trim()
+
+  const agentHits = query
+    ? agents
+        .map((a, i) => ({ name: a[0], dept: a[3], route: agentRoutes[i] }))
+        .filter((a) => a.name.includes(query) || a.dept.includes(query))
+    : []
+  const taskHits = query
+    ? taskRows.filter((t) => t.agent.includes(query) || t.owner.includes(query) || t.name.includes(query))
+    : []
+
+  const go = (route: View) => {
+    setOpen(false)
+    setQ('')
+    onNavigate(route)
+  }
+
+  return (
+    <div className="relative w-72">
+      <InputField
+        value={q}
+        onChange={(v: string) => {
+          setQ(v)
+          setOpen(true)
+        }}
+        placeholder="搜索智能体 / 任务"
+        prefix={<Search size={16} />}
+        suffix={<span className="text-video-title text-text-tertiary">⌘K</span>}
+      />
+      {open && (
+        <>
+          <button aria-label="关闭搜索" className="fixed inset-0 z-40 cursor-default" onClick={() => setOpen(false)} />
+          <div className="absolute right-0 top-[calc(100%+var(--space-sm))] z-50 w-96 overflow-hidden rounded-corner-lg border border-border-primary bg-surface-bg shadow-elevation-3">
+            {/* Category chooser (智能体 / 任务) */}
+            <div className="flex gap-sm border-b border-border-primary p-md">
+              {(['agent', 'task'] as const).map((c) => (
+                <button
+                  key={c}
+                  onClick={() => setCat(c)}
+                  className={`flex-1 rounded-corner-md px-md py-sm text-label-sm transition-colors ${
+                    cat === c ? 'bg-brand-primary text-on-brand' : 'bg-bg-faint text-text-secondary hover:bg-bg-hover'
+                  }`}
+                >
+                  {c === 'agent' ? '检索智能体' : '检索任务'}
+                </button>
+              ))}
+            </div>
+
+            <div className="max-h-80 overflow-auto p-md">
+              {!query && (
+                <div className="px-md py-lg text-center text-label-sm text-text-tertiary">
+                  {cat === 'agent' ? '输入关键词，如「图纸」自动补全智能体' : '按「所属智能体 / 发起人」检索任务'}
+                </div>
+              )}
+
+              {query && cat === 'agent' && (
+                agentHits.length ? (
+                  <div className="flex flex-col gap-xs">
+                    {agentHits.map((a) => (
+                      <button
+                        key={a.name}
+                        onClick={() => go(a.route)}
+                        className="flex items-center justify-between gap-md rounded-corner-md px-md py-sm text-left transition-colors hover:bg-bg-hover"
+                      >
+                        <span className="flex items-center gap-md">
+                          <Bot size={16} className="shrink-0 text-brand-primary" />
+                          <span className="text-label-sm text-text-primary">{a.name}</span>
+                        </span>
+                        <span className="flex shrink-0 items-center gap-md">
+                          <span className="text-video-title text-text-tertiary">{a.dept}</span>
+                          <ArrowRight size={14} className="text-text-tertiary" />
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="px-md py-lg text-center text-label-sm text-text-tertiary">未匹配到智能体</div>
+                )
+              )}
+
+              {query && cat === 'task' && (
+                taskHits.length ? (
+                  <div className="flex flex-col gap-xs">
+                    <div className="px-md pb-xs text-video-title text-text-tertiary">共 {taskHits.length} 条相关任务</div>
+                    {taskHits.map((t) => (
+                      <div key={t.id} className="rounded-corner-md bg-bg-faint px-md py-sm">
+                        <div className="flex items-center justify-between gap-md">
+                          <span className="truncate text-label-sm text-text-primary">{t.name}</span>
+                          <span className="shrink-0 font-data text-video-title text-text-tertiary">{t.id}</span>
+                        </div>
+                        <div className="mt-xs flex flex-wrap items-center gap-md text-video-title text-text-secondary">
+                          <span className="flex items-center gap-xs">
+                            <Bot size={12} /> {t.agent}
+                          </span>
+                          <span className="flex items-center gap-xs">
+                            <Users size={12} /> {t.owner}
+                          </span>
+                          <span className="text-text-tertiary">{t.time}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="px-md py-lg text-center text-label-sm text-text-tertiary">未匹配到任务</div>
+                )
+              )}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
 function AppContent() {
   const { setTheme } = useTheme()
   const [view, setView] = useState<View>('login')
@@ -531,14 +651,8 @@ function AppContent() {
           <StatusPill label="AI SVC" value="运行正常" tone="bg-success" />
         </div>
         <div className="ml-auto flex items-center gap-lg">
-          <div className="hidden w-72 xl:block">
-            <InputField
-              value=""
-              onChange={() => {}}
-              placeholder="搜索任务 / 智能体 / 知识"
-              prefix={<Search size={16} />}
-              suffix={<span className="text-video-title text-text-tertiary">⌘K</span>}
-            />
+          <div className="hidden xl:block">
+            <HeaderSearch onNavigate={setView} />
           </div>
           <Tooltip content="消息中心" position="bottom">
             <span className="relative inline-flex">
