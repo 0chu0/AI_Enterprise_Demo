@@ -430,7 +430,7 @@ function ToastStack({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id: nu
   const tone = (t: Toast['tone']) =>
     t === 'success' ? 'text-success' : t === 'warning' ? 'text-warning' : 'text-brand-primary'
   return (
-    <div className="pointer-events-none fixed bottom-xl right-xl z-50 flex w-80 flex-col gap-md">
+    <div className="pointer-events-none fixed bottom-[var(--space-xl)] right-[var(--space-xl)] z-50 flex w-80 flex-col gap-md">
       {toasts.map((t) => (
         <div
           key={t.id}
