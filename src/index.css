@@ -9,11 +9,17 @@
   --font-mono: 'SF Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, 'PingFang SC', monospace;
 }
 
-/* The kit's dark --brand-secondary (#7b7ab8) is a mid-tone purple; brand-primary
-   text/icons sit on it with poor contrast. Retune it to a translucent brand tint
-   so accent fills stay subtle and the text on top reads crisply. */
+/* Calmer dark-theme accents. The kit's stock accents (indigo #5250f3, neon green
+   #47fc74, bright yellow #f8d33f) read as harsh on the dark surface; these are
+   desaturated a step so highlights feel refined rather than glaring. --brand-secondary
+   becomes a translucent brand tint so accent fills stay subtle and text on top stays crisp. */
 .dark {
-  --brand-secondary: #5250f333;
+  --brand-primary: #7073d1;
+  --brand-hover: #7e81dd;
+  --brand-dark: #6164c0;
+  --brand-secondary: #7073d12e;
+  --success: #54cf83;
+  --warning: #eac94c;
 }
 
 html, body, #root { min-height: 100%; }
