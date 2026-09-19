@@ -3655,29 +3655,157 @@ function Knowledge({ onNav }: { onNav: (v: View) => void }) {
   )
 }
 
+type DataSource = {
+  name: string
+  desc: string
+  tone: 'success' | 'warning'
+  columns: string[]
+  row: () => string[]
+}
+
+const pick = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)]
+const randInt = (min: number, max: number) => Math.floor(Math.random() * (max - min + 1)) + min
+const money = (min: number, max: number) => `¥${(randInt(min, max) * 1000).toLocaleString()}`
+
+const dataSources: DataSource[] = [
+  {
+    name: 'ERP 企业资源计划',
+    desc: '订单 · 财务 · 采购',
+    tone: 'success',
+    columns: ['单据号', '类型', '金额', '状态'],
+    row: () => [
+      `${pick(['SO', 'PO'])}-2026${String(randInt(1, 12)).padStart(2, '0')}${String(randInt(10, 28))}-${randInt(100, 999)}`,
+      pick(['销售订单', '采购订单', '生产订单']),
+      money(80, 1200),
+      pick(['已确认', '执行中', '待审批', '已完成']),
+    ],
+  },
+  {
+    name: 'PLM 产品生命周期',
+    desc: '图纸 · 参数 · BOM',
+    tone: 'success',
+    columns: ['物料号', '名称', '版本', 'BOM 层级'],
+    row: () => [
+      `MAT-${randInt(10000, 99999)}`,
+      pick(['DN200 调压撬', '换热器管束', '法兰组件', '安全阀', '调压器本体']),
+      `V${randInt(1, 5)}.${randInt(0, 9)}`,
+      `第 ${randInt(1, 4)} 层`,
+    ],
+  },
+  {
+    name: 'MES 制造执行系统',
+    desc: '工序 · 在制品 · 质量',
+    tone: 'success',
+    columns: ['工单号', '工序', '在制数量', '状态'],
+    row: () => [
+      `WO-2026${String(randInt(10, 28))}-${randInt(100, 999)}`,
+      pick(['下料', '焊接', '组装', '探伤', '打压试验']),
+      `${randInt(1, 60)} 件`,
+      pick(['进行中', '待检', '合格', '返工']),
+    ],
+  },
+  {
+    name: 'WMS 仓储管理系统',
+    desc: '库存 · 批次 · 出入库',
+    tone: 'success',
+    columns: ['批次号', '物料', '库存量', '库位'],
+    row: () => [
+      `LOT-${String(randInt(1, 12)).padStart(2, '0')}${randInt(10, 28)}-${String(randInt(1, 20)).padStart(2, '0')}`,
+      pick(['S30408 板材', '碳钢管', '法兰毛坯', '密封件', '标准件']),
+      `${randInt(5, 800)} ${pick(['件', 'kg', 'm'])}`,
+      `${pick(['A', 'B', 'C', 'D'])}-${randInt(1, 12)}-${randInt(1, 6)}`,
+    ],
+  },
+  {
+    name: 'CRM 客户关系管理',
+    desc: '客户 · 合同 · 回款',
+    tone: 'warning',
+    columns: ['客户编号', '客户名称', '合同额', '回款率'],
+    row: () => [
+      `CUST-${randInt(1000, 9999)}`,
+      pick(['East China Gas', '华北天然气', 'Pacific Energy', '西北管网', '华东燃气集团']),
+      money(200, 3000),
+      `${randInt(35, 100)}%`,
+    ],
+  },
+  {
+    name: '财务系统',
+    desc: '毛利 · 预算 · 成本',
+    tone: 'success',
+    columns: ['科目', '期间', '金额', '预算完成率'],
+    row: () => [
+      pick(['主营业务收入', '主营业务成本', '销售费用', '管理费用', '研发投入']),
+      `2026-${String(randInt(1, 9)).padStart(2, '0')}`,
+      money(50, 2000),
+      `${randInt(40, 98)}%`,
+    ],
+  },
+]
+
 function DataCenter() {
-  const sources: [string, string, 'success' | 'warning'][] = [
-    ['ERP 企业资源计划', '订单 · 财务 · 采购', 'success'],
-    ['PLM 产品生命周期', '图纸 · 参数 · BOM', 'success'],
-    ['MES 制造执行系统', '工序 · 在制品 · 质量', 'success'],
-    ['WMS 仓储管理系统', '库存 · 批次 · 出入库', 'success'],
-    ['CRM 客户关系管理', '客户 · 合同 · 回款', 'warning'],
-    ['财务系统', '毛利 · 预算 · 成本', 'success'],
-  ]
+  const [active, setActive] = useState<DataSource | null>(null)
+  const [rows, setRows] = useState<string[][]>([])
+
+  const open = (src: DataSource) => {
+    setActive(src)
+    setRows(Array.from({ length: randInt(8, 12) }, () => src.row()))
+  }
+
   return (
-    <div className="grid gap-xl md:grid-cols-2 xl:grid-cols-3">
-      {sources.map(([name, desc, tone]) => (
-        <div key={name} className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
-          <div className="flex items-center justify-between">
-            <Network size={20} className="text-brand-primary" />
-            <Status label={tone === 'success' ? '实时同步' : '同步延迟'} tone={tone} />
+    <>
+      <div className="grid gap-xl md:grid-cols-2 xl:grid-cols-3">
+        {dataSources.map((src) => (
+          <div key={src.name} className="flex flex-col rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
+            <div className="flex items-center justify-between">
+              <Network size={20} className="text-brand-primary" />
+              <Status label={src.tone === 'success' ? '实时同步' : '同步延迟'} tone={src.tone} />
+            </div>
+            <div className="mt-lg text-label text-text-primary">{src.name}</div>
+            <div className="mt-xs text-label-sm text-text-secondary">{src.desc}</div>
+            <div className="mt-lg flex items-center justify-between gap-md border-t border-border-primary pt-lg">
+              <span className="text-video-title text-text-tertiary">最近同步 今天 14:15</span>
+              <Button variant="neutral" size="small" iconEnd={<ArrowRight size={16} />} onClick={() => open(src)}>
+                进入
+              </Button>
+            </div>
           </div>
-          <div className="mt-lg text-label text-text-primary">{name}</div>
-          <div className="mt-xs text-label-sm text-text-secondary">{desc}</div>
-          <div className="mt-lg text-video-title text-text-tertiary">最近同步 今天 14:15</div>
-        </div>
-      ))}
-    </div>
+        ))}
+      </div>
+
+      <Modal isOpen={!!active} onClose={() => setActive(null)} title={active ? `${active.name} · 数据明细` : ''} size="large">
+        {active && (
+          <div className="flex flex-col gap-lg">
+            <div className="flex flex-wrap items-center justify-between gap-md">
+              <div className="flex items-center gap-md text-video-title text-text-tertiary">
+                <Status label={active.tone === 'success' ? '实时同步' : '同步延迟'} tone={active.tone} />
+                <span>共 <span className="font-data text-text-secondary">{rows.length}</span> 条记录 · 最近同步 今天 14:15</span>
+              </div>
+              <Button variant="neutral" size="small" iconStart={<RefreshCw size={16} />} onClick={() => open(active)}>
+                刷新数据
+              </Button>
+            </div>
+            <div className="overflow-hidden rounded-corner-md border border-border-primary">
+              <div className="grid gap-md bg-bg-faint px-lg py-md text-video-title text-text-tertiary" style={{ gridTemplateColumns: `repeat(${active.columns.length}, minmax(0, 1fr))` }}>
+                {active.columns.map((c) => (
+                  <span key={c}>{c}</span>
+                ))}
+              </div>
+              {rows.map((r, i) => (
+                <div
+                  key={i}
+                  className="grid gap-md border-t border-border-primary px-lg py-md text-label-sm text-text-primary"
+                  style={{ gridTemplateColumns: `repeat(${active.columns.length}, minmax(0, 1fr))` }}
+                >
+                  {r.map((cell, j) => (
+                    <span key={j} className={`truncate ${j === 0 ? 'font-data text-brand-primary' : ''}`}>{cell}</span>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </Modal>
+    </>
   )
 }
 
