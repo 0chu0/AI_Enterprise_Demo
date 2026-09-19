@@ -3569,11 +3569,21 @@ function Knowledge() {
   ]
   const pickDoc = () => setUploadFile(sampleDocs[Math.floor(Math.random() * sampleDocs.length)])
 
+  const [parseLoading, setParseLoading] = useState(false)
+
   const ask = () => {
     const q = question.trim()
-    if (!q) return
-    const hit = parseIntents.find((it) => it.keys.some((k) => q.toLowerCase().includes(k))) ?? parseIntents[0]
-    setAnswer(hit)
+    if (!q) {
+      toast({ title: '请先输入问题', desc: '在搜索框中输入您的问题后再点击解析', tone: 'warning' })
+      return
+    }
+    setAnswer(null)
+    setParseLoading(true)
+    setTimeout(() => {
+      const hit = parseIntents.find((it) => it.keys.some((k) => q.toLowerCase().includes(k))) ?? parseIntents[0]
+      setAnswer(hit)
+      setParseLoading(false)
+    }, 900)
   }
 
   return (
@@ -3741,10 +3751,11 @@ function Knowledge() {
                 onChange={setQuestion}
                 placeholder="例如：DN200 调压撬的设计压力是多少？"
                 prefix={<Search size={16} />}
+                onKeyDown={(e: React.KeyboardEvent) => { if (e.key === 'Enter') ask() }}
               />
             </div>
-            <Button variant="primary" iconStart={<Sparkles size={16} />} disabled={!question.trim()} onClick={ask}>
-              解析
+            <Button variant="primary" iconStart={parseLoading ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />} onClick={ask}>
+              {parseLoading ? '解析中…' : '解析'}
             </Button>
           </div>
 
@@ -3773,6 +3784,11 @@ function Knowledge() {
                   进入{answer.name}
                 </Button>
               </div>
+            </div>
+          ) : parseLoading ? (
+            <div className="flex items-center gap-md rounded-corner-md border border-border-primary bg-bg-faint p-lg text-label-sm text-text-secondary">
+              <Loader2 size={16} className="animate-spin text-brand-primary" />
+              AI 正在检索企业知识库，请稍候…
             </div>
           ) : (
             <div className="rounded-corner-md border border-dashed border-border-primary bg-bg-faint p-lg text-label-sm text-text-tertiary">
