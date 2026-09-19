@@ -830,7 +830,7 @@ function AppContent() {
             {view === 'tasks' && <Tasks />}
             {view === 'permissions' && <Permissions key={permFocusRole ?? 'perm'} focusRole={permFocusRole} />}
             {view === 'mailbox' && <Mailbox />}
-            {view === 'settings' && <SettingsPage />}
+            {view === 'settings' && <SettingsPage onLogout={() => setView('login')} />}
           </div>
         </main>
       </div>
@@ -3762,9 +3762,9 @@ function DataCenter() {
             </div>
             <div className="mt-lg text-label text-text-primary">{src.name}</div>
             <div className="mt-xs text-label-sm text-text-secondary">{src.desc}</div>
-            <div className="mt-lg flex items-center justify-between gap-md border-t border-border-primary pt-lg">
-              <span className="text-video-title text-text-tertiary">最近同步 今天 14:15</span>
-              <Button variant="neutral" size="small" iconEnd={<ArrowRight size={16} />} onClick={() => open(src)}>
+            <div className="mt-md text-video-title text-text-tertiary">最近同步 今天 14:15</div>
+            <div className="mt-lg border-t border-border-primary pt-lg">
+              <Button variant="neutral" size="small" className="w-full" iconEnd={<ArrowRight size={16} />} onClick={() => open(src)}>
                 进入
               </Button>
             </div>
@@ -4150,8 +4150,8 @@ function Permissions({ focusRole }: { focusRole?: string }) {
               </Button>
             }
           >
-            <div className="grid gap-xl md:grid-cols-2">
-              <div>
+            <div className="grid gap-lg md:grid-cols-2">
+              <div className="rounded-corner-md border border-border-primary bg-bg-faint p-lg">
                 <div className="text-video-title text-text-tertiary">可使用智能体</div>
                 <div className="mt-md flex flex-wrap gap-md">
                   {detail.use.map((a) => (
@@ -4161,7 +4161,7 @@ function Permissions({ focusRole }: { focusRole?: string }) {
                   ))}
                 </div>
               </div>
-              <div>
+              <div className="rounded-corner-md border border-border-primary bg-bg-faint p-lg">
                 <div className="text-video-title text-text-tertiary">可访问数据</div>
                 <div className="mt-md flex flex-wrap gap-md">
                   {detail.access.map((a) => (
@@ -4170,11 +4170,11 @@ function Permissions({ focusRole }: { focusRole?: string }) {
                 </div>
               </div>
               {detail.deny.length > 0 && (
-                <div className="md:col-span-2">
+                <div className="rounded-corner-md border border-border-primary bg-bg-faint p-lg md:col-span-2">
                   <div className="text-video-title text-text-tertiary">不能访问</div>
                   <div className="mt-md flex flex-wrap gap-md">
                     {detail.deny.map((a) => (
-                      <span key={a} className="flex items-center gap-sm rounded-corner-md bg-bg-faint px-md py-sm text-label-sm text-danger">
+                      <span key={a} className="flex items-center gap-sm rounded-corner-md bg-surface-bg px-md py-sm text-label-sm text-danger">
                         <Lock size={14} /> {a}
                       </span>
                     ))}
@@ -4311,7 +4311,7 @@ function Permissions({ focusRole }: { focusRole?: string }) {
   )
 }
 
-function SettingsPage() {
+function SettingsPage({ onLogout }: { onLogout: () => void }) {
   const toast = useToast()
   const [tab, setTab] = useState('app')
   const appStats: [string, string][] = [
@@ -4385,7 +4385,7 @@ function SettingsPage() {
           title="系统管理明细"
           icon={Settings}
           action={
-            <Button variant="subtle" size="small" iconStart={<LogOut size={16} />} onClick={() => toast({ title: '已触发安全退出', tone: 'info' })}>
+            <Button variant="subtle" size="small" iconStart={<LogOut size={16} />} onClick={onLogout}>
               退出登录
             </Button>
           }
