@@ -325,13 +325,14 @@ function NavItem({ icon: Icon, label, active, onClick }: { icon: typeof Home; la
   return (
     <button
       onClick={onClick}
-      className={`flex w-full items-center gap-lg rounded-corner-md border px-lg py-md text-label-sm transition-colors ${
+      className={`relative flex w-full items-center gap-lg rounded-corner-md px-lg py-lg text-label-sm transition-colors ${
         active
-          ? 'border-brand-primary bg-brand-secondary text-brand-primary'
-          : 'border-transparent text-text-secondary hover:bg-bg-hover hover:text-text-primary'
+          ? 'bg-brand-secondary text-brand-primary'
+          : 'text-text-secondary hover:bg-bg-hover hover:text-text-primary'
       }`}
     >
-      <Icon size={18} strokeWidth={1.75} />
+      {active && <span className="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-corner-full bg-brand-primary" />}
+      <Icon size={20} strokeWidth={1.75} />
       {label}
     </button>
   )
@@ -639,7 +640,7 @@ function AppContent() {
     <div className="flex h-screen flex-col overflow-hidden bg-brand-tertiary font-sans">
       {/* Top bar — custom app chrome; kit has no full-width product header component */}
       <header className="flex shrink-0 items-center gap-xl border-b border-border-primary bg-surface-bg px-xl py-md">
-        <div className="flex w-60 shrink-0 items-center gap-lg">
+        <div className="flex w-72 shrink-0 items-center gap-lg">
           <div className="flex size-10 items-center justify-center rounded-corner-md bg-brand-primary text-on-brand">
             <Bot size={22} />
           </div>
@@ -737,8 +738,8 @@ function AppContent() {
 
       <div className="flex min-h-0 flex-1">
         {/* Labeled sidebar */}
-        <aside className="flex w-64 shrink-0 flex-col justify-between border-r border-border-primary bg-surface-bg p-lg">
-          <nav className="flex flex-col gap-sm">
+        <aside className="flex w-72 shrink-0 flex-col justify-between border-r border-border-primary bg-surface-bg p-lg">
+          <nav className="flex flex-col gap-md">
             {nav.map((item) => (
               <NavItem
                 key={item.id}
@@ -1406,7 +1407,7 @@ function Agents({ onEnter }: { onEnter: (v: View) => void }) {
                 </div>
                 <Button
                   className="mt-lg"
-                  variant={group === '研发设计' && i === 0 ? 'primary' : 'neutral'}
+                  variant="neutral"
                   iconStart={<ArrowRight size={16} />}
                   onClick={() => onEnter(agentRoutes[range[0] + i])}
                 >
