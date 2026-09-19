@@ -586,6 +586,7 @@ function AppContent() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
   const [logOpen, setLogOpen] = useState(false)
+  const [guideOpen, setGuideOpen] = useState(false)
   const [permFocusRole, setPermFocusRole] = useState<string | undefined>(undefined)
   const [activeMsg, setActiveMsg] = useState(messages[0].id)
   const [toasts, setToasts] = useState<Toast[]>([])
@@ -633,7 +634,15 @@ function AppContent() {
     [],
   )[view as Exclude<View, 'login'>]
 
-  if (view === 'login') return <Login onLogin={() => setView('dashboard')} />
+  if (view === 'login')
+    return (
+      <Login
+        onLogin={() => {
+          setView('dashboard')
+          setGuideOpen(true)
+        }}
+      />
+    )
 
   return (
     <ToastCtx.Provider value={pushToast}>
@@ -905,6 +914,8 @@ function AppContent() {
         </div>
       </Modal>
 
+      <OnboardingGuide isOpen={guideOpen} onClose={() => setGuideOpen(false)} />
+
       <ToastStack toasts={toasts} onDismiss={dismissToast} />
     </div>
     </ToastCtx.Provider>
@@ -1005,6 +1016,99 @@ function HelpCenter({ isOpen, onClose }: { isOpen: boolean; onClose: () => void 
               <div className="mt-sm text-label-sm text-text-secondary">{c.desc}</div>
             </div>
           ))}
+        </div>
+      </div>
+    </Modal>
+  )
+}
+
+const GUIDE_LINE_1: { agent: string; step: string }[] = [
+  { agent: '首页工作台', step: '点击「开始设计任务」进入图纸设计智能体' },
+  { agent: '图纸设计智能体', step: '输入设计需求 → 开始检索 → 提交设计任务' },
+  { agent: '设计数据智能体', step: '上传计算报告 → 解析参数 → 发起工程变更' },
+  { agent: '工程变更智能体', step: '开始影响分析 → 查看任务记录' },
+  { agent: '我的任务', step: '在任务中心查看全流程 AI 执行与审核记录' },
+]
+
+const GUIDE_LINE_2: { agent: string; step: string }[] = [
+  { agent: '客户经营智能体', step: '生成客户维护计划 → 发起客户沟通' },
+  { agent: '客户沟通智能体', step: '基于订单与参数自动生成专业客户回复' },
+]
+
+function GuideFlow({ steps }: { steps: { agent: string; step: string }[] }) {
+  return (
+    <div className="flex flex-col gap-sm">
+      {steps.map((s, i) => (
+        <div key={s.agent} className="flex items-start gap-md rounded-corner-md border border-border-primary bg-bg-faint p-md">
+          <span className="mt-px flex size-6 shrink-0 items-center justify-center rounded-corner-full bg-brand-secondary text-video-title text-brand-primary font-data">
+            {i + 1}
+          </span>
+          <div className="min-w-0 flex-1 leading-snug">
+            <div className="text-label-sm text-text-primary">{s.agent}</div>
+            <div className="mt-xs text-video-title text-text-secondary">{s.step}</div>
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function OnboardingGuide({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+  const [ack, setAck] = useState(false)
+  const toast = useToast()
+
+  const handleClose = () => {
+    if (!ack) {
+      toast({ title: '请先阅读指引', desc: '勾选「我已知晓上述功能」后即可关闭', tone: 'warning' })
+      return
+    }
+    onClose()
+    toast({ title: '您可以开始使用', desc: '祝您使用愉快，可随时在帮助中心重新查看指引', tone: 'success' })
+  }
+
+  return (
+    <Modal isOpen={isOpen} onClose={handleClose} title="新手指引" size="large">
+      <div className="flex flex-col gap-xl">
+        <div className="rounded-corner-md border border-brand-primary bg-brand-secondary p-lg">
+          <div className="flex items-center gap-md">
+            <Sparkles size={18} className="text-brand-primary" />
+            <span className="text-label text-text-primary">重点演示故事线：研发设计智能闭环</span>
+          </div>
+          <div className="mt-sm text-label-sm text-text-secondary">
+            研发工程师王工收到一个新项目，需要设计一套燃气设备。跟随以下两条主线，即可体验智能体如何贯通研发、变更与客户经营全过程。
+          </div>
+        </div>
+
+        <div className="grid gap-xl md:grid-cols-2">
+          <div className="flex flex-col gap-md">
+            <div className="flex items-center gap-sm text-label-sm text-text-primary">
+              <span className="flex size-5 items-center justify-center rounded-corner-full bg-brand-primary text-video-title text-on-brand font-data">
+                1
+              </span>
+              故事线一 · 研发设计闭环
+            </div>
+            <GuideFlow steps={GUIDE_LINE_1} />
+          </div>
+          <div className="flex flex-col gap-md">
+            <div className="flex items-center gap-sm text-label-sm text-text-primary">
+              <span className="flex size-5 items-center justify-center rounded-corner-full bg-brand-primary text-video-title text-on-brand font-data">
+                2
+              </span>
+              故事线二 · 客户经营闭环
+            </div>
+            <GuideFlow steps={GUIDE_LINE_2} />
+          </div>
+        </div>
+
+        <div className="rounded-corner-md border border-border-primary bg-bg-faint p-md text-video-title text-text-tertiary">
+          其余未提及的智能体（企业问数、招投标、质量追溯等）均可单独使用，按需进入即可。
+        </div>
+
+        <div className="flex flex-col gap-md border-t border-border-primary pt-lg sm:flex-row sm:items-center sm:justify-between">
+          <Checkbox label="我已知晓上述功能" defaultChecked={ack} onChange={setAck} />
+          <Button variant="primary" size="small" disabled={!ack} onClick={handleClose} iconEnd={<ArrowRight size={16} />}>
+            开始使用
+          </Button>
         </div>
       </div>
     </Modal>
