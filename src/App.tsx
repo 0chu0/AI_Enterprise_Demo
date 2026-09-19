@@ -345,8 +345,40 @@ const compliance: { title: string; desc: string }[] = [
   },
 ]
 
-function Status({ label, tone = 'success' }: { label: string; tone?: 'success' | 'warning' | 'danger' | 'default' }) {
-  return <Badge label={label} variant={tone} />
+/* Outlined / ghost status pill — colored border + text on a barely-tinted dark surface.
+   Matches the enterprise design system accent-color reference. */
+const STATUS_CFG = {
+  success: { color: '#3ec97a', border: 'rgba(62,201,122,0.40)', bg: 'rgba(62,201,122,0.10)' },
+  warning: { color: '#e8c547', border: 'rgba(232,197,71,0.40)', bg: 'rgba(232,197,71,0.10)' },
+  danger:  { color: '#f06060', border: 'rgba(240,96,96,0.40)',  bg: 'rgba(240,96,96,0.10)'  },
+  default: { color: '#4a8eff', border: 'rgba(74,142,255,0.40)', bg: 'rgba(74,142,255,0.10)' },
+} as const
+
+function Status({ label, tone = 'success' }: { label: string; tone?: keyof typeof STATUS_CFG }) {
+  const { color, border, bg } = STATUS_CFG[tone]
+  return (
+    <span
+      className="inline-flex items-center rounded-corner-full border px-md py-xs font-data text-video-title leading-none"
+      style={{ color, borderColor: border, backgroundColor: bg }}
+    >
+      {label}
+    </span>
+  )
+}
+
+/* Plain accent-color text label — for review/approval status columns. */
+function StatusText({ label }: { label: string }) {
+  const color =
+    /已通过|已完成|合格/.test(label) ? STATUS_CFG.success.color
+    : /待审核|待确认|审核中|运行中/.test(label) ? STATUS_CFG.default.color
+    : /驳回|失败|异常/.test(label) ? STATUS_CFG.danger.color
+    : /待处理|处理中/.test(label) ? STATUS_CFG.warning.color
+    : undefined
+  return (
+    <span className="font-data text-label-sm" style={color ? { color } : undefined}>
+      {label}
+    </span>
+  )
 }
 
 /* Custom nav row: SidebarNavigation is a fixed 60px icon-only rail and cannot render the
@@ -4151,8 +4183,8 @@ function Tasks() {
                 <Status label={statusText[r.tone]} tone={r.tone} />
               </span>
               <span className="truncate text-text-secondary">{r.result}</span>
-              <span className={`truncate ${r.review.includes('驳回') ? 'text-danger' : r.review.includes('待') ? 'text-warning' : 'text-text-secondary'}`}>
-                {r.review}
+              <span className="truncate">
+                <StatusText label={r.review} />
               </span>
               <span className="flex justify-end">
                 <Button variant="subtle" size="small" onClick={() => setDetail(r)}>
