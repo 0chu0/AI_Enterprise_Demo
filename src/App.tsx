@@ -32,6 +32,8 @@ import {
   Cpu,
   Database,
   Download,
+  Eye,
+  EyeOff,
   Factory,
   FileSearch,
   FileText,
@@ -1011,7 +1013,9 @@ function HelpCenter({ isOpen, onClose }: { isOpen: boolean; onClose: () => void 
 function Login({ onLogin }: { onLogin: () => void }) {
   const [mode, setMode] = useState<'account' | 'phone'>('account')
   const [account, setAccount] = useState('wanggong')
-  const [password, setPassword] = useState('12345678')
+  const [password, setPassword] = useState('')
+  const [showPw, setShowPw] = useState(false)
+  const [error, setError] = useState('')
   const [phone, setPhone] = useState('')
   const [sentCode, setSentCode] = useState('')
   const [code, setCode] = useState('')
@@ -1019,7 +1023,9 @@ function Login({ onLogin }: { onLogin: () => void }) {
 
   const phoneValid = /^\d{11}$/.test(phone)
   const codeValid = /^\d{6}$/.test(code)
-  const canLogin = mode === 'account' ? account.length > 0 && password.length > 0 : codeValid
+  // 账号只要识别到是英文即可；研发工程师密码统一为 12345678
+  const accountValid = /^[A-Za-z]+$/.test(account.trim())
+  const canLogin = mode === 'account' ? accountValid && password.length > 0 : codeValid
 
   const sendCode = () => {
     if (!phoneValid) return
@@ -1027,6 +1033,17 @@ function Login({ onLogin }: { onLogin: () => void }) {
   }
   const submit = () => {
     if (!canLogin || loading) return
+    if (mode === 'account') {
+      if (!accountValid) {
+        setError('企业账号需为英文字母')
+        return
+      }
+      if (password !== '12345678') {
+        setError('密码错误，研发工程师登录密码为 12345678')
+        return
+      }
+    }
+    setError('')
     setLoading(true)
     // 模拟服务端权限识别后再进入平台
     setTimeout(onLogin, 1800)
@@ -1092,8 +1109,41 @@ function Login({ onLogin }: { onLogin: () => void }) {
           <div className="mt-2xl flex flex-col gap-xl">
             {mode === 'account' ? (
               <>
-                <InputField label="企业账号" value={account} onChange={setAccount} prefix={<Bot size={16} />} />
-                <InputField label="登录密码" value={password} onChange={setPassword} prefix={<ShieldCheck size={16} />} />
+                <InputField
+                  label="企业账号"
+                  value={account}
+                  onChange={(v) => {
+                    setAccount(v)
+                    setError('')
+                  }}
+                  prefix={<Bot size={16} />}
+                />
+                <InputField
+                  label="登录密码"
+                  type={showPw ? 'text' : 'password'}
+                  value={password}
+                  onChange={(v) => {
+                    setPassword(v)
+                    setError('')
+                  }}
+                  placeholder="请输入登录密码"
+                  prefix={<ShieldCheck size={16} />}
+                  suffix={
+                    <button
+                      type="button"
+                      onClick={() => setShowPw((s) => !s)}
+                      aria-label={showPw ? '隐藏密码' : '显示密码'}
+                      className="flex items-center text-text-tertiary transition-colors hover:text-text-primary"
+                    >
+                      {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  }
+                />
+                {error && (
+                  <div className="flex items-center gap-sm text-label-sm text-danger">
+                    <AlertTriangle size={14} /> {error}
+                  </div>
+                )}
                 <div className="flex items-center justify-between">
                   <Checkbox label="记住本机" defaultChecked />
                   <Button variant="subtle" size="small" onClick={() => setMode('phone')}>
