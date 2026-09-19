@@ -1261,7 +1261,7 @@ function Dashboard({ onNav, onMessages }: { onNav: (v: View) => void; onMessages
               <div className="text-heading text-text-primary">我的智能工作</div>
               <div className="mt-xs text-label-sm text-text-secondary">近期由智能体执行的任务</div>
             </div>
-            <Button variant="subtle" size="small" onClick={onAgents} iconEnd={<ArrowRight size={16} />}>
+            <Button variant="subtle" size="small" onClick={() => onNav('tasks')} iconEnd={<ArrowRight size={16} />}>
               全部任务
             </Button>
           </div>
@@ -1485,7 +1485,7 @@ function DesignAgent({ onApply, onSubmitTask }: { onApply: () => void; onSubmitT
               </div>
               <div className="mt-xl">
                 <InputField label="设计需求" value={query} onChange={setQuery} prefix={<Search size={16} />} />
-                <div className="mt-lg flex justify-end">
+                <div className="mt-xl flex justify-end">
                   <Button
                     variant="primary"
                     onClick={() => {
