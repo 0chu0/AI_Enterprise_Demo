@@ -87,6 +87,7 @@ type View =
   | 'data'
   | 'tasks'
   | 'permissions'
+  | 'mailbox'
   | 'settings'
 
 const STORY_STAGES = ['图纸检索', '方案对比', '设计数据解析', 'PLM 回写', '工程变更预警']
@@ -609,6 +610,7 @@ function AppContent() {
     { id: 'knowledge', icon: BookOpen, label: '企业知识库' },
     { id: 'data', icon: Database, label: '数据中心' },
     { id: 'permissions', icon: ShieldCheck, label: '权限管理' },
+    { id: 'mailbox', icon: Mail, label: '邮箱管理' },
     { id: 'settings', icon: Settings, label: '设置' },
   ]
 
@@ -629,6 +631,7 @@ function AppContent() {
         data: ['数据中心', '统一接入 ERP / PLM / MES / WMS / CRM 业务数据'],
         tasks: ['我的任务', '所有由智能体执行的 AI 任务与人工审核记录'],
         permissions: ['权限管理', '贯穿用户、智能体、知识库、数据与操作五个层面的授权'],
+        mailbox: ['邮箱管理', '归档客户沟通智能体收发的往来邮件'],
         settings: ['设置', '平台应用与智能体的注册、发布、版本与系统服务管理'],
       }) as const,
     [],
@@ -824,6 +827,7 @@ function AppContent() {
             {view === 'data' && <DataCenter />}
             {view === 'tasks' && <Tasks />}
             {view === 'permissions' && <Permissions key={permFocusRole ?? 'perm'} focusRole={permFocusRole} />}
+            {view === 'mailbox' && <Mailbox />}
             {view === 'settings' && <SettingsPage />}
           </div>
         </main>
@@ -1919,7 +1923,7 @@ function DataAgent({ onGoChange }: { onGoChange: () => void }) {
                   ))}
                 </div>
                 {phase === 'result' && (
-                  <div className="mt-lg flex items-center gap-md">
+                  <div className="mt-xl flex flex-wrap items-center gap-md border-t border-border-primary pt-xl">
                     <Button
                       variant="neutral"
                       onClick={() => toast({ title: '换热效率差异：历史 88.2% vs 当前 86.4%，需人工确认', tone: 'warning' })}
@@ -2340,7 +2344,7 @@ function AskAgent() {
             {phase === 'loading' ? '正在问数…' : '问数'}
           </Button>
         </div>
-        <div className="mt-lg flex flex-wrap gap-md">
+        <div className="mt-xl flex flex-wrap gap-md">
           {chips.map((c) => (
             <button
               key={c}
@@ -2726,7 +2730,7 @@ function BidAgent() {
                 </ul>
               </div>
 
-              <div className="mt-lg flex flex-wrap items-center gap-md">
+              <div className="mt-xl flex flex-wrap items-center gap-md">
                 <Button variant="primary" iconStart={<ShieldCheck size={16} />} onClick={() => toast({ title: '已将风险转发至产研组', tone: 'success' })}>
                   确认并处理风险
                 </Button>
@@ -2894,6 +2898,209 @@ Michael Chen — East China Gas Group`}
   )
 }
 
+/* ── 邮箱管理 ───────────────────────────────────────── */
+type MailItem = {
+  id: string
+  subject: string
+  party: string
+  address: string
+  time: string
+  order: string
+  lang: string
+  body: string
+}
+
+const sentMails: MailItem[] = [
+  {
+    id: 'M-OUT-0821-014',
+    subject: 'RE: DN200 gas regulating skid — delivery & specification',
+    party: 'Michael Chen · East China Gas Group',
+    address: 'michael.chen@ecgg.com',
+    time: '今天 15:02',
+    order: 'SO-20260821-014',
+    lang: '英文',
+    body: commReplyFormal,
+  },
+  {
+    id: 'M-OUT-0818-009',
+    subject: 'Quotation & lead time for LNG pressure vessel package',
+    party: 'Sarah Lin · Pacific Energy Ltd.',
+    address: 'sarah.lin@pacific-energy.com',
+    time: '昨天 17:40',
+    order: 'SO-20260818-009',
+    lang: '英文',
+    body: `Dear Ms. Lin,
+
+Thank you for your interest in our LNG pressure vessel package.
+
+• Design pressure: 3.0 MPa, material S30408 (304)
+• Inspection: third-party witnessed, EN 10204 3.1 certificates provided
+• Delivery: within 55 working days after contract confirmation
+
+We look forward to supporting your project.
+
+Best regards,
+Li Min — Overseas Sales, Huasheng Equipment Group`,
+  },
+  {
+    id: 'M-OUT-0815-006',
+    subject: '关于 DN150 调压撬技术参数确认的回复',
+    party: '赵工 · 华北天然气工程公司',
+    address: 'zhao.gong@ncgas.cn',
+    time: '08-15 11:20',
+    order: 'SO-20260815-006',
+    lang: '中文',
+    body: `赵工，您好：
+
+关于 DN150 调压撬的技术参数，现确认如下：
+• 设计压力：2.5 MPa（工作压力 2.0 MPa）
+• 材质：S30408（304）不锈钢，符合贵司规范
+• 交货期：合同确认后 40 个工作日内
+
+如需检验计划或技术数据表，请随时联系。
+
+顺颂商祺
+华盛装备制造集团 · 海外事业部 李敏`,
+  },
+]
+
+const receivedMails: MailItem[] = [
+  {
+    id: 'M-IN-0821-014',
+    subject: 'DN200 gas regulating skid — delivery & specification',
+    party: 'Michael Chen · East China Gas Group',
+    address: 'michael.chen@ecgg.com',
+    time: '今天 14:12',
+    order: 'SO-20260821-014',
+    lang: '英文',
+    body: `Dear supplier,
+
+We are reviewing the DN200 gas regulating skid for our LNG project. Please confirm the delivery date and the design/working pressure of the equipment, and whether the material complies with 304 stainless steel.
+
+Best regards,
+Michael Chen — East China Gas Group`,
+  },
+  {
+    id: 'M-IN-0818-009',
+    subject: 'Inquiry: LNG pressure vessel package for offshore project',
+    party: 'Sarah Lin · Pacific Energy Ltd.',
+    address: 'sarah.lin@pacific-energy.com',
+    time: '昨天 16:05',
+    order: 'SO-20260818-009',
+    lang: '英文',
+    body: `Hello,
+
+We are planning an offshore LNG project and would like a quotation for a pressure vessel package. Could you share the design pressure options, material certificates and the expected lead time?
+
+Thank you,
+Sarah Lin — Pacific Energy Ltd.`,
+  },
+  {
+    id: 'M-IN-0815-006',
+    subject: '咨询 DN150 调压撬技术参数与交期',
+    party: '赵工 · 华北天然气工程公司',
+    address: 'zhao.gong@ncgas.cn',
+    time: '08-15 09:48',
+    order: 'SO-20260815-006',
+    lang: '中文',
+    body: `您好：
+
+我司拟采购一批 DN150 调压撬，请确认设计压力、材质是否为 304 不锈钢，以及合同确认后的交货周期。
+
+谢谢
+华北天然气工程公司 赵工`,
+  },
+]
+
+function Mailbox() {
+  const toast = useToast()
+  const [box, setBox] = useState<'sent' | 'received'>('sent')
+  const list = box === 'sent' ? sentMails : receivedMails
+  const [activeId, setActiveId] = useState(list[0].id)
+  const active = list.find((m) => m.id === activeId) ?? list[0]
+
+  const switchBox = (b: 'sent' | 'received') => {
+    setBox(b)
+    setActiveId((b === 'sent' ? sentMails : receivedMails)[0].id)
+  }
+
+  return (
+    <div className="flex flex-col gap-xl">
+      <Tabs
+        tabs={[
+          { id: 'sent', label: `已发送 · ${sentMails.length}`, icon: Send },
+          { id: 'received', label: `已接收 · ${receivedMails.length}`, icon: Mail },
+        ]}
+        active={box}
+        onChange={(id) => switchBox(id as 'sent' | 'received')}
+      />
+
+      <div className="grid gap-xl lg:grid-cols-[minmax(0,22rem)_1fr]">
+        <Panel
+          title={box === 'sent' ? '已发送邮件' : '已接收邮件'}
+          subtitle={box === 'sent' ? '客户沟通智能体发送给客户的邮件' : '客户沟通智能体收到的客户来信'}
+          icon={box === 'sent' ? Send : Mail}
+        >
+          <div className="flex flex-col gap-md">
+            {list.map((m) => {
+              const on = m.id === active.id
+              return (
+                <button
+                  key={m.id}
+                  onClick={() => setActiveId(m.id)}
+                  className={`rounded-corner-md border p-lg text-left transition-colors ${
+                    on
+                      ? 'border-brand-primary bg-brand-secondary'
+                      : 'border-border-primary bg-bg-faint hover:bg-bg-hover'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-md">
+                    <span className={`truncate text-label-sm ${on ? 'text-brand-primary' : 'text-text-primary'}`}>
+                      {m.party}
+                    </span>
+                    <span className="shrink-0 font-data text-video-title text-text-tertiary">{m.time}</span>
+                  </div>
+                  <div className="mt-xs truncate text-video-title text-text-secondary">{m.subject}</div>
+                </button>
+              )
+            })}
+          </div>
+        </Panel>
+
+        <Panel
+          title={active.subject}
+          subtitle={`${box === 'sent' ? '发送给' : '来自'}：${active.party}`}
+          icon={box === 'sent' ? Send : Mail}
+          action={<Badge label={active.lang} variant="secondary" />}
+        >
+          <div className="flex flex-wrap items-center gap-lg border-b border-border-primary pb-lg text-video-title text-text-tertiary">
+            <span className="flex items-center gap-sm">
+              <Mail size={14} /> <span className="font-data">{active.address}</span>
+            </span>
+            <span>关联订单 <span className="font-data text-text-secondary">{active.order}</span></span>
+            <span className="font-data">{active.time}</span>
+          </div>
+          <div className="mt-lg whitespace-pre-line text-label-sm leading-relaxed text-text-primary">{active.body}</div>
+          <div className="mt-xl flex flex-wrap items-center gap-md border-t border-border-primary pt-xl">
+            <span className="text-video-title text-text-tertiary">来源：客户沟通智能体</span>
+            <div className="ml-auto flex flex-wrap gap-md">
+              {box === 'received' ? (
+                <Button variant="primary" iconStart={<Sparkles size={16} />} onClick={() => toast({ title: 'AI 已生成回复草稿，请前往客户沟通智能体确认', tone: 'info' })}>
+                  AI 回复
+                </Button>
+              ) : (
+                <Button variant="neutral" iconStart={<Send size={16} />} onClick={() => toast({ title: '已重新发送邮件', desc: active.address, tone: 'success' })}>
+                  重新发送
+                </Button>
+              )}
+            </div>
+          </div>
+        </Panel>
+      </div>
+    </div>
+  )
+}
+
 /* ── 质量追溯智能体 ───────────────────────────────────────── */
 type TraceStep = { title: string; meta: string; code: string; err?: boolean }
 const traceChain: TraceStep[] = [
@@ -3016,7 +3223,7 @@ function QualityAgent({ onTasks }: { onTasks: () => void }) {
                 <li>· 已禁止该批次生产领用 / 发货</li>
                 <li>· 已关联 3 个在制品、1 个成品待复检</li>
               </ul>
-              <div className="mt-lg flex flex-wrap items-center gap-md">
+              <div className="mt-lg flex flex-wrap items-center gap-md border-t border-border-primary pt-lg">
                 <Button variant="primary" iconStart={<AlertTriangle size={16} />} onClick={() => setNotifyOpen(true)}>
                   通知质量处置
                 </Button>
