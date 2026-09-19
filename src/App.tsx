@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation, useNavigate, useOutletContext } from 'react-router'
 import {
   Avatar,
   Badge,
@@ -91,6 +92,33 @@ type View =
   | 'permissions'
   | 'mailbox'
   | 'settings'
+
+/* Map View names → URL paths (used throughout the app for navigation). */
+function viewToPath(v: View): string {
+  const map: Record<View, string> = {
+    login: '/login',
+    dashboard: '/dashboard',
+    agents: '/agents',
+    design: '/agents/design',
+    dataAgent: '/agents/data',
+    changeAgent: '/agents/change',
+    askAgent: '/agents/ask',
+    customerAgent: '/agents/customer',
+    bidAgent: '/agents/bid',
+    commAgent: '/agents/comm',
+    qualityAgent: '/agents/quality',
+    knowledge: '/knowledge',
+    data: '/data',
+    tasks: '/tasks',
+    permissions: '/permissions',
+    mailbox: '/mailbox',
+    settings: '/settings',
+  }
+  return map[v] ?? '/dashboard'
+}
+
+/* Shared context passed from Layout to every page via <Outlet context>. */
+type LayoutCtxType = { nav: (v: View) => void; openMessages: () => void }
 
 const STORY_STAGES = ['图纸检索', '方案对比', '设计数据解析', 'PLM 回写', '工程变更预警']
 
@@ -580,19 +608,42 @@ function HeaderSearch({ onNavigate }: { onNavigate: (v: View) => void }) {
   )
 }
 
-function AppContent() {
+/* ── Page title map ── */
+const pageTitles: Record<string, readonly [string, string]> = {
+  '/dashboard': ['企业AI智能化工作台', '让 AI 进入研发、生产、质量、客户与经营管理全过程'],
+  '/agents': ['智能体中心', '基于企业知识、业务数据和业务规则，为不同岗位提供 AI 工作能力'],
+  '/agents/design': ['图纸设计智能体', '连接历史 CAD 图纸、技术协议、设计规范与 PLM 数据'],
+  '/agents/data': ['设计数据智能体', '解析专业计算报告，提取参数并与技术协议一致性校验后回写 PLM'],
+  '/agents/change': ['工程变更智能体', '关联 BOM/库存/采购/在制品，预警工程变更下游业务影响'],
+  '/agents/ask': ['企业问数智能体', '自然语言查询经营数据，联动 ERP / MES / 财务系统生成分析'],
+  '/agents/customer': ['客户经营智能体', '综合合同、毛利、回款、订单频次评估客户价值并预测机会'],
+  '/agents/bid': ['招投标智能体', '识别资格、评分、技术参数与废标风险，辅助商务/技术标编制'],
+  '/agents/comm': ['客户沟通智能体', '基于 PLM 参数与订单进度自动生成专业客户回复'],
+  '/agents/quality': ['质量追溯智能体', '贯通原料批次、工序、检验与出库，异常自动冻结'],
+  '/knowledge': ['企业知识库', '统一管理企业知识资产，为智能体提供检索与推理依据'],
+  '/data': ['数据中心', '统一接入 ERP / PLM / MES / WMS / CRM 业务数据'],
+  '/tasks': ['我的任务', '所有由智能体执行的 AI 任务与人工审核记录'],
+  '/permissions': ['权限管理', '贯穿用户、智能体、知识库、数据与操作五个层面的授权'],
+  '/mailbox': ['邮箱管理', '归档客户沟通智能体收发的往来邮件'],
+  '/settings': ['设置', '平台应用与智能体的注册、发布、版本与系统服务管理'],
+}
+
+/* Shared Layout — fixed sidebar + header, renders page via <Outlet>. */
+function Layout() {
   const { setTheme } = useTheme()
-  const [view, setView] = useState<View>('login')
-  const [confirmOpen, setConfirmOpen] = useState(false)
+  const navigate = useNavigate()
+  const location = useLocation()
+  const nav = useCallback((v: View) => navigate(viewToPath(v)), [navigate])
+
   const [msgOpen, setMsgOpen] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
   const [logOpen, setLogOpen] = useState(false)
   const [guideOpen, setGuideOpen] = useState(false)
-  const [permFocusRole, setPermFocusRole] = useState<string | undefined>(undefined)
   const [activeMsg, setActiveMsg] = useState(messages[0].id)
   const [toasts, setToasts] = useState<Toast[]>([])
+  const guideShownRef = useRef(false)
 
   const dismissToast = useCallback((id: number) => setToasts((ts) => ts.filter((t) => t.id !== id)), [])
   const pushToast = useCallback((t: Omit<Toast, 'id'>) => {
@@ -601,53 +652,30 @@ function AppContent() {
     setTimeout(() => setToasts((ts) => ts.filter((x) => x.id !== id)), 4000)
   }, [])
 
-  useEffect(() => {
-    setTheme('dark')
-  }, [setTheme])
+  useEffect(() => { setTheme('dark') }, [setTheme])
 
-  const nav: { id: View; icon: typeof Home; label: string }[] = [
-    { id: 'dashboard', icon: Home, label: '首页工作台' },
-    { id: 'agents', icon: LayoutGrid, label: '智能体中心' },
-    { id: 'tasks', icon: FolderKanban, label: '我的任务' },
-    { id: 'knowledge', icon: BookOpen, label: '企业知识库' },
-    { id: 'data', icon: Database, label: '数据中心' },
-    { id: 'permissions', icon: ShieldCheck, label: '权限管理' },
-    { id: 'mailbox', icon: Mail, label: '邮箱管理' },
-    { id: 'settings', icon: Settings, label: '设置' },
+  /* Trigger onboarding guide once after login redirect. */
+  useEffect(() => {
+    if ((location.state as { showGuide?: boolean } | null)?.showGuide && !guideShownRef.current) {
+      guideShownRef.current = true
+      setGuideOpen(true)
+    }
+  }, [location.state])
+
+  const pathname = location.pathname
+
+  const navItems: { path: string; icon: typeof Home; label: string }[] = [
+    { path: '/dashboard', icon: Home, label: '首页工作台' },
+    { path: '/agents', icon: LayoutGrid, label: '智能体中心' },
+    { path: '/tasks', icon: FolderKanban, label: '我的任务' },
+    { path: '/knowledge', icon: BookOpen, label: '企业知识库' },
+    { path: '/data', icon: Database, label: '数据中心' },
+    { path: '/permissions', icon: ShieldCheck, label: '权限管理' },
+    { path: '/mailbox', icon: Mail, label: '邮箱管理' },
+    { path: '/settings', icon: Settings, label: '设置' },
   ]
 
-  const pageTitle = useMemo(
-    () =>
-      ({
-        dashboard: ['企业AI智能化工作台', '让 AI 进入研发、生产、质量、客户与经营管理全过程'],
-        agents: ['智能体中心', '基于企业知识、业务数据和业务规则，为不同岗位提供 AI 工作能力'],
-        design: ['图纸设计智能体', '连接历史 CAD 图纸、技术协议、设计规范与 PLM 数据'],
-        dataAgent: ['设计数据智能体', '解析专业计算报告，提取参数并与技术协议一致性校验后回写 PLM'],
-        changeAgent: ['工程变更智能体', '关联 BOM/库存/采购/在制品，预警工程变更下游业务影响'],
-        askAgent: ['企业问数智能体', '自然语言查询经营数据，联动 ERP / MES / 财务系统生成分析'],
-        customerAgent: ['客户经营智能体', '综合合同、毛利、回款、订单频次评估客户价值并预测机会'],
-        bidAgent: ['招投标智能体', '识别资格、评分、技术参数与废标风险，辅助商务/技术标编制'],
-        commAgent: ['客户沟通智能体', '基于 PLM 参数与订单进度自动生成专业客户回复'],
-        qualityAgent: ['质量追溯智能体', '贯通原料批次、工序、检验与出库，异常自动冻结'],
-        knowledge: ['企业知识库', '统一管理企业知识资产，为智能体提供检索与推理依据'],
-        data: ['数据中心', '统一接入 ERP / PLM / MES / WMS / CRM 业务数据'],
-        tasks: ['我的任务', '所有由智能体执行的 AI 任务与人工审核记录'],
-        permissions: ['权限管理', '贯穿用户、智能体、知识库、数据与操作五个层面的授权'],
-        mailbox: ['邮箱管理', '归档客户沟通智能体收发的往来邮件'],
-        settings: ['设置', '平台应用与智能体的注册、发布、版本与系统服务管理'],
-      }) as const,
-    [],
-  )[view as Exclude<View, 'login'>]
-
-  if (view === 'login')
-    return (
-      <Login
-        onLogin={() => {
-          setView('dashboard')
-          setGuideOpen(true)
-        }}
-      />
-    )
+  const pageTitle = pageTitles[pathname] ?? ['企业AI智能化平台', '']
 
   return (
     <ToastCtx.Provider value={pushToast}>
@@ -671,7 +699,7 @@ function AppContent() {
         </div>
         <div className="ml-auto flex items-center gap-lg">
           <div className="hidden xl:block">
-            <HeaderSearch onNavigate={setView} />
+            <HeaderSearch onNavigate={nav} />
           </div>
           <Tooltip content="消息中心" position="bottom">
             <span className="relative inline-flex">
@@ -697,47 +725,31 @@ function AppContent() {
             </button>
             {menuOpen && (
               <>
-                <button
-                  aria-label="关闭菜单"
-                  className="fixed inset-0 z-40 cursor-default"
-                  onClick={() => setMenuOpen(false)}
-                />
+                <button aria-label="关闭菜单" className="fixed inset-0 z-40 cursor-default" onClick={() => setMenuOpen(false)} />
                 <div className="absolute right-0 top-[calc(100%+var(--space-sm))] z-50 w-64 overflow-hidden rounded-corner-lg border border-border-primary bg-surface-bg shadow-elevation-3">
                   <div className="border-b border-border-primary bg-bg-faint px-lg py-lg">
                     <div className="text-label text-text-primary">王工 · 研发工程师</div>
                     <div className="mt-xs text-video-title text-text-tertiary">研发中心 · 工艺设备室</div>
                   </div>
                   <div className="flex flex-col p-sm">
-                    {[
+                    {([
                       ['个人设置', UserCircle, () => setProfileOpen(true)],
-                      ['我的权限', ShieldCheck, () => {
-                        setPermFocusRole('研发工程师')
-                        setView('permissions')
-                      }],
+                      ['我的权限', ShieldCheck, () => navigate('/permissions', { state: { focusRole: '研发工程师' } })],
                       ['操作日志', ScrollText, () => setLogOpen(true)],
-                    ].map(([label, Icon, action]) => (
+                    ] as const).map(([label, Icon, action]) => (
                       <button
-                        key={label as string}
-                        onClick={() => {
-                          setMenuOpen(false)
-                          ;(action as () => void)()
-                        }}
+                        key={label}
+                        onClick={() => { setMenuOpen(false); (action as () => void)() }}
                         className="flex items-center gap-lg rounded-corner-md px-lg py-md text-label-sm text-text-secondary transition-colors hover:bg-bg-hover hover:text-text-primary"
                       >
-                        {(() => {
-                          const I = Icon as typeof Home
-                          return <I size={16} />
-                        })()}
-                        {label as string}
+                        <Icon size={16} />
+                        {label}
                       </button>
                     ))}
                   </div>
                   <div className="border-t border-border-primary p-sm">
                     <button
-                      onClick={() => {
-                        setMenuOpen(false)
-                        setView('login')
-                      }}
+                      onClick={() => { setMenuOpen(false); navigate('/login') }}
                       className="flex w-full items-center gap-lg rounded-corner-md px-lg py-md text-label-sm text-danger transition-colors hover:bg-bg-hover"
                     >
                       <LogOut size={16} /> 退出登录
@@ -751,23 +763,16 @@ function AppContent() {
       </header>
 
       <div className="flex min-h-0 flex-1">
-        {/* Labeled sidebar */}
+        {/* Fixed sidebar — labeled nav rail */}
         <aside className="flex w-72 shrink-0 flex-col justify-between border-r border-border-primary bg-surface-bg p-lg">
           <nav className="flex flex-col gap-md">
-            {nav.map((item) => (
+            {navItems.map((item) => (
               <NavItem
-                key={item.id}
+                key={item.path}
                 icon={item.icon}
                 label={item.label}
-                active={
-                  view === item.id ||
-                  (item.id === 'agents' &&
-                    ['design', 'dataAgent', 'changeAgent', 'askAgent', 'customerAgent', 'bidAgent', 'commAgent', 'qualityAgent'].includes(view))
-                }
-                onClick={() => {
-                  if (item.id === 'permissions') setPermFocusRole(undefined)
-                  setView(item.id)
-                }}
+                active={item.path === '/agents' ? pathname.startsWith('/agents') : pathname === item.path}
+                onClick={() => navigate(item.path)}
               />
             ))}
           </nav>
@@ -788,9 +793,9 @@ function AppContent() {
 
         <main className="min-w-0 flex-1 overflow-y-auto p-2xl">
           <div className="mx-auto flex max-w-7xl flex-col gap-2xl">
-            {['design', 'dataAgent', 'changeAgent', 'askAgent', 'customerAgent', 'bidAgent', 'commAgent', 'qualityAgent'].includes(view) && (
+            {pathname.startsWith('/agents/') && (
               <button
-                onClick={() => setView('agents')}
+                onClick={() => navigate('/agents')}
                 className="-mb-lg flex w-fit items-center gap-xs text-label-sm text-text-tertiary transition-colors hover:text-text-primary"
               >
                 <ChevronLeft size={16} /> 智能体中心
@@ -801,78 +806,29 @@ function AppContent() {
                 <div className="text-title text-text-primary">{pageTitle[0]}</div>
                 <div className="mt-xs text-label-sm text-text-secondary">{pageTitle[1]}</div>
               </div>
-              {view === 'dashboard' && (
-                <Button variant="primary" iconStart={<Sparkles size={16} />} onClick={() => setView('design')}>
+              {pathname === '/dashboard' && (
+                <Button variant="primary" iconStart={<Sparkles size={16} />} onClick={() => navigate('/agents/design')}>
                   开始设计任务
                 </Button>
               )}
-              {view === 'permissions' && (
+              {pathname === '/permissions' && (
                 <span className="flex items-center gap-md rounded-corner-full bg-brand-secondary px-lg py-sm text-label-sm text-brand-primary">
                   <ShieldCheck size={16} /> RBAC · 五级权限
                 </span>
               )}
-              {view === 'settings' && <Status label="运行正常" />}
+              {pathname === '/settings' && <Status label="运行正常" />}
             </header>
-            {view === 'dashboard' && <Dashboard onNav={(v) => setView(v)} onMessages={() => setMsgOpen(true)} />}
-            {view === 'agents' && <Agents onEnter={(v) => setView(v)} />}
-            {view === 'design' && (
-              <DesignAgent onApply={() => setConfirmOpen(true)} onSubmitTask={() => setView('dataAgent')} />
-            )}
-            {view === 'dataAgent' && <DataAgent onGoChange={() => setView('changeAgent')} />}
-            {view === 'changeAgent' && <ChangeAgent onDone={() => setView('tasks')} />}
-            {view === 'askAgent' && <AskAgent />}
-            {view === 'customerAgent' && <CustomerAgent onComm={() => setView('commAgent')} />}
-            {view === 'bidAgent' && <BidAgent />}
-            {view === 'commAgent' && <CommAgent />}
-            {view === 'qualityAgent' && <QualityAgent onTasks={() => setView('tasks')} />}
-            {view === 'knowledge' && <Knowledge onNav={setView} />}
-            {view === 'data' && <DataCenter />}
-            {view === 'tasks' && <Tasks />}
-            {view === 'permissions' && <Permissions key={permFocusRole ?? 'perm'} focusRole={permFocusRole} />}
-            {view === 'mailbox' && <Mailbox />}
-            {view === 'settings' && <SettingsPage onLogout={() => setView('login')} />}
+
+            {/* Page content rendered by the router */}
+            <Outlet context={{ nav, openMessages: () => setMsgOpen(true) } satisfies LayoutCtxType} />
           </div>
         </main>
       </div>
 
-      {/* Confirmation — AI 建议 → 人工确认 → 系统执行 */}
-      <Modal
-        isOpen={confirmOpen}
-        onClose={() => setConfirmOpen(false)}
-        title="引用历史方案"
-        size="small"
-        footer={
-          <>
-            <Button variant="neutral" onClick={() => setConfirmOpen(false)}>
-              取消
-            </Button>
-            <Button
-              variant="primary"
-              onClick={() => {
-                setConfirmOpen(false)
-                pushToast({
-                  title: '已创建设计任务 DT-20260918-042',
-                  desc: '状态：等待王工人工确认',
-                  tone: 'success',
-                })
-              }}
-            >
-              确认创建
-            </Button>
-          </>
-        }
-      >
-        <div className="flex flex-col gap-lg">
-          <div className="text-label text-text-primary">方案 GD-2024-118 将作为当前项目的参考基线。</div>
-          <div className="text-label-sm text-text-secondary">AI 建议：重点重新校核设计压力相关壁厚及连接法兰等级。系统不会自动写入 PLM。</div>
-          <Checkbox label="我已阅读 AI 建议与数据依据" defaultChecked />
-        </div>
-      </Modal>
-
       <MessageCenter isOpen={msgOpen} onClose={() => setMsgOpen(false)} active={activeMsg} setActive={setActiveMsg} />
       <HelpCenter isOpen={helpOpen} onClose={() => setHelpOpen(false)} />
 
-      {/* 个人设置 — vertical account detail list */}
+      {/* 个人设置 */}
       <Modal isOpen={profileOpen} onClose={() => setProfileOpen(false)} title="个人设置" size="small">
         <div className="flex flex-col gap-lg">
           <div className="flex items-center gap-lg">
@@ -883,22 +839,19 @@ function AppContent() {
             </div>
           </div>
           <div className="flex flex-col gap-sm">
-            {[
-              ['账号', 'wanggong', true],
-              ['密码', '12345678', true],
-              ['性别', '男', false],
-              ['部门', '研发', false],
-            ].map(([k, v, mono]) => (
-              <div key={k as string} className="flex items-center justify-between rounded-corner-md bg-bg-faint px-lg py-md">
-                <span className="text-label-sm text-text-tertiary">{k as string}</span>
-                <span className={`text-label-sm text-text-primary ${mono ? 'font-data' : ''}`}>{v as string}</span>
-              </div>
-            ))}
+            {[['账号', 'wanggong', true], ['密码', '12345678', true], ['性别', '男', false], ['部门', '研发', false]].map(
+              ([k, v, mono]) => (
+                <div key={k as string} className="flex items-center justify-between rounded-corner-md bg-bg-faint px-lg py-md">
+                  <span className="text-label-sm text-text-tertiary">{k as string}</span>
+                  <span className={`text-label-sm text-text-primary ${mono ? 'font-data' : ''}`}>{v as string}</span>
+                </div>
+              ),
+            )}
           </div>
         </div>
       </Modal>
 
-      {/* 操作日志 — 动作 + 时间点 */}
+      {/* 操作日志 */}
       <Modal isOpen={logOpen} onClose={() => setLogOpen(false)} title="操作日志" size="small">
         <div className="flex flex-col gap-sm">
           {[
@@ -921,7 +874,6 @@ function AppContent() {
       </Modal>
 
       <OnboardingGuide isOpen={guideOpen} onClose={() => setGuideOpen(false)} />
-
       <ToastStack toasts={toasts} onDismiss={dismissToast} />
     </div>
     </ToastCtx.Provider>
@@ -1121,7 +1073,8 @@ function OnboardingGuide({ isOpen, onClose }: { isOpen: boolean; onClose: () => 
   )
 }
 
-function Login({ onLogin }: { onLogin: () => void }) {
+function Login() {
+  const navigate = useNavigate()
   const [mode, setMode] = useState<'account' | 'phone'>('account')
   const [account, setAccount] = useState('wanggong')
   const [password, setPassword] = useState('12345678')
@@ -1157,7 +1110,7 @@ function Login({ onLogin }: { onLogin: () => void }) {
     setError('')
     setLoading(true)
     // 模拟服务端权限识别后再进入平台
-    setTimeout(onLogin, 1800)
+    setTimeout(() => navigate('/dashboard', { state: { showGuide: true } }), 1800)
   }
 
   return (
@@ -1449,7 +1402,8 @@ function AgentUsageBar() {
   )
 }
 
-function Dashboard({ onNav, onMessages }: { onNav: (v: View) => void; onMessages: () => void }) {
+function Dashboard() {
+  const { nav: onNav, openMessages: onMessages } = useOutletContext<LayoutCtxType>()
   const onAgents = () => onNav('agents')
   const stats: [string, string, string, string, typeof Activity][] = [
     ['今日AI任务', '28', '+6', 'text-brand-primary', Activity],
@@ -1622,7 +1576,8 @@ function Dashboard({ onNav, onMessages }: { onNav: (v: View) => void; onMessages
   )
 }
 
-function Agents({ onEnter }: { onEnter: (v: View) => void }) {
+function Agents() {
+  const { nav: onEnter } = useOutletContext<LayoutCtxType>()
   return (
     <div className="flex flex-col gap-2xl">
       <div className="flex items-center gap-lg">
@@ -1710,8 +1665,12 @@ const historyPlans: HistoryPlan[] = [
   { id: 'GD-2021-115', name: '西北输气首站设备', sim: 85, pressure: '1.6MPa', dn: 'DN200', mat: '304不锈钢', year: '2021', ver: 'V3.0' },
 ]
 
-function DesignAgent({ onApply, onSubmitTask }: { onApply: () => void; onSubmitTask: () => void }) {
+function DesignAgent() {
   const toast = useToast()
+  const { nav } = useOutletContext<LayoutCtxType>()
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const onApply = () => setConfirmOpen(true)
+  const onSubmitTask = () => nav('dataAgent')
   const searchSteps = ['解析设计需求', '检索企业历史图纸知识库', '参数规则过滤', '相似度匹配', '生成推荐结果']
   const [query, setQuery] = useState('查找设计压力2.5MPa、DN200、天然气介质、304材质的历史相似设备图纸。')
   const [phase, setPhase] = useState<'input' | 'results' | 'compare'>('input')
@@ -1927,12 +1886,41 @@ function DesignAgent({ onApply, onSubmitTask }: { onApply: () => void; onSubmitT
           </Panel>
         </div>
       )}
+
+      <Modal
+        isOpen={confirmOpen}
+        onClose={() => setConfirmOpen(false)}
+        title="引用历史方案"
+        size="small"
+        footer={
+          <>
+            <Button variant="neutral" onClick={() => setConfirmOpen(false)}>取消</Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                setConfirmOpen(false)
+                toast({ title: '已创建设计任务 DT-20260918-042', desc: '状态：等待王工人工确认', tone: 'success' })
+              }}
+            >
+              确认创建
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-lg">
+          <div className="text-label text-text-primary">方案 GD-2024-118 将作为当前项目的参考基线。</div>
+          <div className="text-label-sm text-text-secondary">AI 建议：重点重新校核设计压力相关壁厚及连接法兰等级。系统不会自动写入 PLM。</div>
+          <Checkbox label="我已阅读 AI 建议与数据依据" defaultChecked />
+        </div>
+      </Modal>
     </div>
   )
 }
 
-function DataAgent({ onGoChange }: { onGoChange: () => void }) {
+function DataAgent() {
   const toast = useToast()
+  const { nav } = useOutletContext<LayoutCtxType>()
+  const onGoChange = () => nav('changeAgent')
   const statusSteps = ['正在解析报告', '已识别 42 项参数', '发现 3 项关键参数', '正在与技术协议进行一致性校验']
   const [phase, setPhase] = useState<'upload' | 'result' | 'done'>('upload')
   const [uploaded, setUploaded] = useState(false)
@@ -2176,8 +2164,10 @@ type ImpactNode = {
   detail: string
 }
 
-function ChangeAgent({ onDone }: { onDone: () => void }) {
+function ChangeAgent() {
   const toast = useToast()
+  const { nav } = useOutletContext<LayoutCtxType>()
+  const onDone = () => nav('tasks')
   const analysisSteps = ['读取工程变更单 EC-20260821-003', '解析变更对象', '关联 BOM', '分析库存', '分析在制品', '分析采购订单', '分析生产计划']
   const [phase, setPhase] = useState<'trigger' | 'result' | 'done'>('trigger')
   const [node, setNode] = useState<string | null>(null)
@@ -2606,8 +2596,10 @@ function AskAgent() {
 }
 
 /* ── 客户经营智能体 ───────────────────────────────────────── */
-function CustomerAgent({ onComm }: { onComm: () => void }) {
+function CustomerAgent() {
   const toast = useToast()
+  const { nav } = useOutletContext<LayoutCtxType>()
+  const onComm = () => nav('commAgent')
   const [name, setName] = useState('华东燃气集团有限公司')
   const [phase, setPhase] = useState<'input' | 'result'>('input')
   const [saveOpen, setSaveOpen] = useState(false)
@@ -3275,8 +3267,10 @@ const traceChain: TraceStep[] = [
 const NORMAL_SN = 'SN202608210038'
 const ABNORMAL_SN = 'SN202608199999'
 
-function QualityAgent({ onTasks }: { onTasks: () => void }) {
+function QualityAgent() {
   const toast = useToast()
+  const { nav } = useOutletContext<LayoutCtxType>()
+  const onTasks = () => nav('tasks')
   const [sn, setSn] = useState(NORMAL_SN)
   const [phase, setPhase] = useState<'input' | 'loading' | 'result'>('input')
   const [abnormal, setAbnormal] = useState(false)
@@ -3544,8 +3538,9 @@ const parseIntents: { keys: string[]; name: string; route: View; answer: string 
   { keys: ['质量', '批次', '追溯', '冻结', '检验'], name: '质量追溯智能体', route: 'qualityAgent', answer: '可贯通批次 / 工序 / 检验记录进行质量追溯。' },
 ]
 
-function Knowledge({ onNav }: { onNav: (v: View) => void }) {
+function Knowledge() {
   const toast = useToast()
+  const { nav: onNav } = useOutletContext<LayoutCtxType>()
   const [uploadOpen, setUploadOpen] = useState(false)
   const [parseOpen, setParseOpen] = useState(false)
   const [viewLib, setViewLib] = useState<KnowledgeLib | null>(null)
@@ -4240,8 +4235,10 @@ const matrixInit: Record<string, boolean[]> = {
   客户经营智能体: [false, false, true, true],
 }
 
-function Permissions({ focusRole }: { focusRole?: string }) {
+function Permissions() {
   const toast = useToast()
+  const location = useLocation()
+  const focusRole = (location.state as { focusRole?: string } | null)?.focusRole
   const permTabs = [
     { id: 'user', label: '用户管理', icon: Users, locked: true },
     { id: 'role', label: '角色管理', icon: UserCog },
@@ -4470,8 +4467,10 @@ function Permissions({ focusRole }: { focusRole?: string }) {
   )
 }
 
-function SettingsPage({ onLogout }: { onLogout: () => void }) {
+function SettingsPage() {
   const toast = useToast()
+  const navigate = useNavigate()
+  const onLogout = () => navigate('/login')
   const [tab, setTab] = useState('app')
   const appStats: [string, string][] = [
     ['已上线应用', '12'],
@@ -4572,10 +4571,36 @@ function SettingsPage({ onLogout }: { onLogout: () => void }) {
   )
 }
 
+/* ── Router configuration ── */
+const router = createBrowserRouter([
+  { path: '/login', element: <ThemeProvider><Login /></ThemeProvider> },
+  {
+    path: '/',
+    element: <ThemeProvider><Layout /></ThemeProvider>,
+    children: [
+      { index: true, element: <Navigate to="/dashboard" replace /> },
+      { path: 'dashboard', element: <Dashboard /> },
+      { path: 'agents', element: <Agents /> },
+      { path: 'agents/design', element: <DesignAgent /> },
+      { path: 'agents/data', element: <DataAgent /> },
+      { path: 'agents/change', element: <ChangeAgent /> },
+      { path: 'agents/ask', element: <AskAgent /> },
+      { path: 'agents/customer', element: <CustomerAgent /> },
+      { path: 'agents/bid', element: <BidAgent /> },
+      { path: 'agents/comm', element: <CommAgent /> },
+      { path: 'agents/quality', element: <QualityAgent /> },
+      { path: 'knowledge', element: <Knowledge /> },
+      { path: 'data', element: <DataCenter /> },
+      { path: 'tasks', element: <Tasks /> },
+      { path: 'permissions', element: <Permissions /> },
+      { path: 'mailbox', element: <Mailbox /> },
+      { path: 'settings', element: <SettingsPage /> },
+      { path: '*', element: <Navigate to="/dashboard" replace /> },
+    ],
+  },
+  { path: '*', element: <Navigate to="/login" replace /> },
+])
+
 export default function App() {
-  return (
-    <ThemeProvider>
-      <AppContent />
-    </ThemeProvider>
-  )
+  return <RouterProvider router={router} />
 }

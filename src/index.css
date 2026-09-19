@@ -9,17 +9,33 @@
   --font-mono: 'SF Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, 'PingFang SC', monospace;
 }
 
-/* Calmer dark-theme accents. The kit's stock accents (indigo #5250f3, neon green
-   #47fc74, bright yellow #f8d33f) read as harsh on the dark surface; these are
-   desaturated a step so highlights feel refined rather than glaring. --brand-secondary
-   becomes a translucent brand tint so accent fills stay subtle and text on top stays crisp. */
+/* Dark navy AI platform theme.
+   Backgrounds: deep navy #070c18 (page) / #0f1929 (surfaces).
+   Accent: electric blue — readable against navy, signals "AI" at a glance.
+   Success/warning/danger stay perceptually distinct against the darker field. */
 .dark {
-  --brand-primary: #7073d1;
-  --brand-hover: #7e81dd;
-  --brand-dark: #6164c0;
-  --brand-secondary: #7073d12e;
-  --success: #54cf83;
-  --warning: #eac94c;
+  /* Blue AI accent — replaces kit indigo */
+  --brand-primary: #4a8eff;
+  --brand-hover: #6aa3ff;
+  --brand-dark: #3070e0;
+  --brand-secondary: rgba(74, 142, 255, 0.13);
+  --brand-tertiary: #070c18;
+
+  /* Navy page surfaces */
+  --surface-bg: #0f1929;
+  --surface-dark: #070c18;
+  --bg-faint: #0c1522;
+  --bg-subtle: #13203a;
+  --bg-hover: #192b47;
+
+  /* Hairline borders on dark navy */
+  --border-primary: rgba(255, 255, 255, 0.09);
+
+  /* Semantic tokens */
+  --success: #3ec97a;
+  --warning: #e8c547;
+  --danger: #f06060;
+  --on-brand: #ffffff;
 }
 
 html, body, #root { min-height: 100%; }
