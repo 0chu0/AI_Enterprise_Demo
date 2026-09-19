@@ -19,6 +19,7 @@ import {
   BarChart3,
   Bell,
   BookOpen,
+  RefreshCw,
   Boxes,
   Bot,
   Building2,
@@ -823,7 +824,7 @@ function AppContent() {
             {view === 'bidAgent' && <BidAgent />}
             {view === 'commAgent' && <CommAgent />}
             {view === 'qualityAgent' && <QualityAgent onTasks={() => setView('tasks')} />}
-            {view === 'knowledge' && <Knowledge />}
+            {view === 'knowledge' && <Knowledge onNav={setView} />}
             {view === 'data' && <DataCenter />}
             {view === 'tasks' && <Tasks />}
             {view === 'permissions' && <Permissions key={permFocusRole ?? 'perm'} focusRole={permFocusRole} />}
@@ -3266,31 +3267,163 @@ function QualityAgent({ onTasks }: { onTasks: () => void }) {
   )
 }
 
-function Knowledge() {
+type KnowledgeLib = {
+  name: string
+  count: string
+  dept: '研发中心' | '全集团' | '市场营销部'
+  svc: string
+  points: string[]
+}
+
+const knowledgeLibs: KnowledgeLib[] = [
+  {
+    name: '图纸知识库',
+    count: '126,832',
+    dept: '研发中心',
+    svc: '图纸设计 · 设计数据 · 工程变更',
+    points: [
+      'DN200 燃气调压撬标准装配图 DWG-2024-GE-0342',
+      'S30408 不锈钢法兰选型规则与许用应力表',
+      '换热器管板厚度校核计算模板（GB/T 151）',
+      '调压撬管路布置典型方案与间距要求',
+      '压力容器焊缝坡口型式与探伤等级对照',
+      '历史 CAD 图纸版本命名与归档规范',
+      'DN150 / DN200 / DN300 通用件复用清单',
+      '低温 LNG 工况材料选用注意事项',
+      '支撑与吊装节点标准图集',
+      '设备铭牌与标识布置规范',
+    ],
+  },
+  {
+    name: '技术协议知识库',
+    count: '8,412',
+    dept: '研发中心',
+    svc: '设计数据 · 招投标',
+    points: [
+      '华东 LNG 项目技术协议 v3（设计压力 2.5MPa）',
+      '技术协议参数与 PLM 一致性校验清单',
+      '客户特殊条款：第三方见证检验要求',
+      'EN 10204 3.1 材质证书条款模板',
+      '交货期与产能测算对照条款',
+      '设计温度 / 工作压力偏差许可范围',
+      '技术响应偏离表编制规范',
+      '协议评审流程与会签节点',
+    ],
+  },
+  {
+    name: '设计规范知识库',
+    count: '3,120',
+    dept: '研发中心',
+    svc: '图纸设计 · 设计数据',
+    points: [
+      'GB 150 钢制压力容器壁厚计算规则',
+      'GB/T 151 管壳式换热器设计规范',
+      'TSG 21 固定式压力容器安全技术监察规程',
+      '法兰等级与密封面型式选用',
+      '许用应力随温度取值表',
+      '焊接接头系数取值规则',
+      '腐蚀裕量与最小成形厚度要求',
+      '开孔补强计算方法',
+    ],
+  },
+  {
+    name: '历史项目知识库',
+    count: '12,904',
+    dept: '全集团',
+    svc: '图纸设计 · 客户经营',
+    points: [
+      '华东 LNG 一期调压撬交付方案回顾',
+      '西北管网项目变更与索赔记录',
+      '同类项目毛利与工期复盘',
+      '典型客户投诉与处置案例',
+      '历史报价与中标价对比',
+      '关键供应商履约评价档案',
+      '重大质量事件根因分析',
+      '优秀设计方案评优归档',
+    ],
+  },
+  {
+    name: '投标知识库',
+    count: '5,673',
+    dept: '市场营销部',
+    svc: '招投标',
+    points: [
+      '资格审查常见废标条款',
+      '技术评分项与得分要点',
+      '商务标编制模板与报价策略',
+      '历史招标文件条款库',
+      '技术参数响应偏离处理',
+      '投标保证金与保函要求',
+    ],
+  },
+  {
+    name: '客户知识库',
+    count: '21,058',
+    dept: '市场营销部',
+    svc: '客户沟通 · 客户经营',
+    points: [
+      'East China Gas Group 客户档案与联系人',
+      '客户历史订单与回款记录',
+      '重点客户维护计划模板',
+      '客户来信与回复邮件归档',
+      '客户价值分级与商机预测',
+      '合同关键条款与毛利分析',
+    ],
+  },
+]
+
+/* Keyword → recommended agent for the 知识解析 Q&A. */
+const parseIntents: { keys: string[]; name: string; route: View; answer: string }[] = [
+  { keys: ['图纸', '装配', 'cad', '复用'], name: '图纸设计智能体', route: 'design', answer: '已在「图纸知识库」检索到 3 份相似历史图纸，可直接复用其管路布置与法兰选型。' },
+  { keys: ['压力', '换热', '计算', '校核', '参数', '协议'], name: '设计数据智能体', route: 'dataAgent', answer: '根据「技术协议 / 设计规范知识库」，该参数需与 GB 150 校核并回写 PLM 后方可放行。' },
+  { keys: ['变更', 'bom', '库存', '采购', '影响'], name: '工程变更智能体', route: 'changeAgent', answer: '该变更将影响下游 BOM 与在制品，建议由工程变更智能体做影响分析。' },
+  { keys: ['库存', '毛利', '经营', '财务', '同比'], name: '企业问数智能体', route: 'askAgent', answer: '这属于经营数据查询，可联动 ERP/MES/财务系统生成分析。' },
+  { keys: ['客户', '价值', '回款', '商机'], name: '客户经营智能体', route: 'customerAgent', answer: '结合合同与回款数据，可评估客户价值并预测机会。' },
+  { keys: ['投标', '招标', '评分', '废标', '资格'], name: '招投标智能体', route: 'bidAgent', answer: '可识别资格与评分要点，并提示废标风险。' },
+  { keys: ['邮件', '回复', '沟通', '来信'], name: '客户沟通智能体', route: 'commAgent', answer: '可基于 PLM 参数与订单进度自动生成专业客户回复。' },
+  { keys: ['质量', '批次', '追溯', '冻结', '检验'], name: '质量追溯智能体', route: 'qualityAgent', answer: '可贯通批次 / 工序 / 检验记录进行质量追溯。' },
+]
+
+function Knowledge({ onNav }: { onNav: (v: View) => void }) {
+  const toast = useToast()
+  const [uploadOpen, setUploadOpen] = useState(false)
+  const [parseOpen, setParseOpen] = useState(false)
+  const [viewLib, setViewLib] = useState<KnowledgeLib | null>(null)
+  const [uploadTarget, setUploadTarget] = useState<string | null>(null)
+  const [question, setQuestion] = useState('')
+  const [answer, setAnswer] = useState<(typeof parseIntents)[number] | null>(null)
+
+  // Current user is a 研发工程师 → only 研发中心 / 全集团 libraries are editable.
+  const canManage = (dept: KnowledgeLib['dept']) => dept === '研发中心' || dept === '全集团'
+
   const stats: [string, string][] = [
     ['知识库总数', '7'],
     ['文档总量', '187,245'],
     ['今日新增', '128'],
     ['服务智能体', '8'],
   ]
-  const libs: [string, string, string, string][] = [
-    ['图纸知识库', '126,832', '研发中心', '图纸设计 · 设计数据 · 工程变更'],
-    ['技术协议知识库', '8,412', '研发中心', '设计数据 · 招投标'],
-    ['设计规范知识库', '3,120', '研发中心', '图纸设计 · 设计数据'],
-    ['历史项目知识库', '12,904', '全集团', '图纸设计 · 客户经营'],
-    ['投标知识库', '5,673', '市场营销部', '招投标'],
-    ['客户知识库', '21,058', '市场营销部', '客户沟通 · 客户经营'],
-  ]
+
+  const ask = () => {
+    const q = question.trim()
+    if (!q) return
+    const hit = parseIntents.find((it) => it.keys.some((k) => q.toLowerCase().includes(k))) ?? parseIntents[0]
+    setAnswer(hit)
+  }
+
   return (
     <div className="flex flex-col gap-xl">
-      <div className="flex justify-end gap-md">
-        <Button variant="neutral" iconStart={<FileText size={16} />}>
+      <div className="flex flex-wrap justify-end gap-md">
+        <Button variant="neutral" iconStart={<RefreshCw size={16} />} onClick={() => toast({ title: '已更新知识库', tone: 'success' })}>
+          知识更新
+        </Button>
+        <Button variant="neutral" iconStart={<Upload size={16} />} onClick={() => { setUploadTarget(null); setUploadOpen(true) }}>
           知识上传
         </Button>
-        <Button variant="primary" iconStart={<Sparkles size={16} />}>
+        <Button variant="primary" iconStart={<Sparkles size={16} />} onClick={() => { setQuestion(''); setAnswer(null); setParseOpen(true) }}>
           知识解析
         </Button>
       </div>
+
       <div className="grid grid-cols-2 gap-xl xl:grid-cols-4">
         {stats.map(([label, value]) => (
           <div key={label} className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
@@ -3299,46 +3432,193 @@ function Knowledge() {
           </div>
         ))}
       </div>
+
       <div className="grid gap-xl md:grid-cols-2 xl:grid-cols-3">
-        {libs.map(([name, count, dept, svc]) => (
-          <div key={name} className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-lg">
-                <div className="flex size-9 items-center justify-center rounded-corner-md bg-brand-secondary text-brand-primary">
-                  <Database size={18} />
+        {knowledgeLibs.map((lib) => {
+          const manage = canManage(lib.dept)
+          return (
+            <div key={lib.name} className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-lg">
+                  <div className="flex size-9 items-center justify-center rounded-corner-md bg-brand-secondary text-brand-primary">
+                    <Database size={18} />
+                  </div>
+                  <div>
+                    <div className="text-label text-text-primary">{lib.name}</div>
+                    <div className="text-video-title text-text-tertiary">{lib.dept}</div>
+                  </div>
                 </div>
-                <div>
-                  <div className="text-label text-text-primary">{name}</div>
-                  <div className="text-video-title text-text-tertiary">{dept}</div>
+                <Status label="正常" />
+              </div>
+              <div className="mt-lg">
+                <span className="font-data text-title text-text-primary">{lib.count}</span>
+                <span className="ml-sm text-label-sm text-text-secondary">份文档</span>
+              </div>
+              <div className="mt-lg flex flex-col gap-sm text-label-sm">
+                <div className="flex justify-between">
+                  <span className="text-text-tertiary">最近更新</span>
+                  <span className="text-text-primary">今天 15:30</span>
+                </div>
+                <div className="flex justify-between gap-lg">
+                  <span className="shrink-0 text-text-tertiary">服务智能体</span>
+                  <span className="truncate text-text-primary">{lib.svc}</span>
                 </div>
               </div>
-              <Status label="正常" />
-            </div>
-            <div className="mt-lg">
-              <span className="font-data text-title text-text-primary">{count}</span>
-              <span className="ml-sm text-label-sm text-text-secondary">份文档</span>
-            </div>
-            <div className="mt-lg flex flex-col gap-sm text-label-sm">
-              <div className="flex justify-between">
-                <span className="text-text-tertiary">最近更新</span>
-                <span className="text-text-primary">今天 15:30</span>
+              <div className="mt-lg flex items-center gap-md">
+                <Button variant="neutral" size="small" className="flex-1" iconStart={<BookOpen size={16} />} onClick={() => setViewLib(lib)}>
+                  查看知识库
+                </Button>
+                <Tooltip content={manage ? '权限设置' : '仅市场营销部可管理'} position="top">
+                  {manage ? (
+                    <IconButton
+                      aria-label="权限设置"
+                      variant="subtle"
+                      size="small"
+                      icon={<ShieldCheck size={16} />}
+                      onClick={() => toast({ title: `已进入「${lib.name}」权限设置`, tone: 'info' })}
+                    />
+                  ) : (
+                    <span className="flex size-8 cursor-not-allowed items-center justify-center rounded-corner-md text-text-tertiary opacity-40">
+                      <ShieldCheck size={16} />
+                    </span>
+                  )}
+                </Tooltip>
               </div>
-              <div className="flex justify-between gap-lg">
-                <span className="shrink-0 text-text-tertiary">服务智能体</span>
-                <span className="truncate text-text-primary">{svc}</span>
+            </div>
+          )
+        })}
+      </div>
+
+      {/* 知识上传 */}
+      <Modal
+        isOpen={uploadOpen}
+        onClose={() => setUploadOpen(false)}
+        title="知识上传"
+        size="medium"
+        footer={
+          <>
+            <Button variant="neutral" onClick={() => setUploadOpen(false)}>
+              取消
+            </Button>
+            <Button
+              variant="primary"
+              iconStart={<Upload size={16} />}
+              disabled={!uploadTarget}
+              onClick={() => {
+                setUploadOpen(false)
+                toast({ title: `已存入${uploadTarget}`, desc: '文档 .pdf / .docx 已加入解析队列', tone: 'success' })
+              }}
+            >
+              确认上传
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-lg">
+          <div className="flex items-center gap-md rounded-corner-md border border-dashed border-border-primary bg-bg-faint p-lg text-label-sm text-text-secondary">
+            <FileText size={18} className="text-brand-primary" />
+            <span>拖拽或选择 <span className="font-data text-text-primary">.pdf / .docx</span> 文件，选择目标知识库后上传</span>
+          </div>
+          <div className="text-label-sm text-text-secondary">上传到哪一个知识库？</div>
+          <div className="grid gap-md sm:grid-cols-2">
+            {knowledgeLibs.map((lib) => {
+              const on = uploadTarget === lib.name
+              return (
+                <button
+                  key={lib.name}
+                  onClick={() => setUploadTarget(lib.name)}
+                  className={`flex items-center gap-md rounded-corner-md border p-lg text-left transition-colors ${
+                    on ? 'border-brand-primary bg-brand-secondary' : 'border-border-primary bg-bg-faint hover:bg-bg-hover'
+                  }`}
+                >
+                  <Database size={16} className={on ? 'text-brand-primary' : 'text-text-tertiary'} />
+                  <div className="min-w-0">
+                    <div className={`truncate text-label-sm ${on ? 'text-brand-primary' : 'text-text-primary'}`}>{lib.name}</div>
+                    <div className="text-video-title text-text-tertiary">{lib.dept}</div>
+                  </div>
+                  {on && <CheckCircle2 size={16} className="ml-auto text-brand-primary" />}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      </Modal>
+
+      {/* 知识解析 · AI 问答 */}
+      <Modal isOpen={parseOpen} onClose={() => setParseOpen(false)} title="知识解析 · AI 问答" size="medium">
+        <div className="flex flex-col gap-lg">
+          <div className="flex flex-col gap-md sm:flex-row sm:items-end">
+            <div className="flex-1">
+              <InputField
+                label="向知识库提问"
+                value={question}
+                onChange={setQuestion}
+                placeholder="例如：DN200 调压撬的设计压力是多少？"
+                prefix={<Search size={16} />}
+              />
+            </div>
+            <Button variant="primary" iconStart={<Sparkles size={16} />} disabled={!question.trim()} onClick={ask}>
+              解析
+            </Button>
+          </div>
+
+          {answer ? (
+            <div className="flex flex-col gap-lg rounded-corner-md border border-border-primary bg-bg-faint p-lg">
+              <div className="flex items-start gap-md">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-corner-full bg-brand-secondary text-brand-primary">
+                  <Bot size={16} />
+                </span>
+                <div className="text-label-sm leading-relaxed text-text-primary">{answer.answer}</div>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-md border-t border-border-primary pt-lg">
+                <span className="text-video-title text-text-tertiary">
+                  推荐智能体：<span className="text-text-secondary">{answer.name}</span>
+                </span>
+                <Button
+                  variant="primary"
+                  size="small"
+                  iconEnd={<ArrowRight size={16} />}
+                  onClick={() => {
+                    setParseOpen(false)
+                    onNav(answer.route)
+                    toast({ title: `已进入${answer.name}`, tone: 'info' })
+                  }}
+                >
+                  进入{answer.name}
+                </Button>
               </div>
             </div>
-            <div className="mt-lg flex items-center gap-md">
-              <Button variant="neutral" size="small" className="flex-1">
-                知识更新
-              </Button>
-              <Tooltip content="权限设置" position="top">
-                <IconButton aria-label="权限设置" variant="subtle" size="small" icon={<ShieldCheck size={16} />} />
-              </Tooltip>
+          ) : (
+            <div className="rounded-corner-md border border-dashed border-border-primary bg-bg-faint p-lg text-label-sm text-text-tertiary">
+              输入问题后，AI 将基于企业知识库给出解答，并推荐进入对应的智能体。
+            </div>
+          )}
+        </div>
+      </Modal>
+
+      {/* 查看知识库 · 知识点列表 */}
+      <Modal isOpen={!!viewLib} onClose={() => setViewLib(null)} title={viewLib ? `${viewLib.name} · 知识点` : ''} size="large">
+        {viewLib && (
+          <div className="flex flex-col gap-lg">
+            <div className="flex flex-wrap items-center gap-lg text-video-title text-text-tertiary">
+              <span>归属：<span className="text-text-secondary">{viewLib.dept}</span></span>
+              <span>文档量：<span className="font-data text-text-secondary">{viewLib.count}</span></span>
+              <span>服务智能体：<span className="text-text-secondary">{viewLib.svc}</span></span>
+            </div>
+            <div className="flex flex-col gap-md">
+              {viewLib.points.map((p, i) => (
+                <div key={p} className="flex items-center gap-md rounded-corner-md border border-border-primary bg-bg-faint p-lg">
+                  <span className="flex size-6 shrink-0 items-center justify-center rounded-corner-full bg-brand-secondary font-data text-video-title text-brand-primary">
+                    {i + 1}
+                  </span>
+                  <span className="flex-1 text-label-sm text-text-primary">{p}</span>
+                  <FileText size={15} className="shrink-0 text-text-tertiary" />
+                </div>
+              ))}
             </div>
           </div>
-        ))}
-      </div>
+        )}
+      </Modal>
     </div>
   )
 }
