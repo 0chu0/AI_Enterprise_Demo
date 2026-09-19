@@ -358,7 +358,7 @@ function Status({ label, tone = 'success' }: { label: string; tone?: keyof typeo
   const { color, border, bg } = STATUS_CFG[tone]
   return (
     <span
-      className="inline-flex items-center rounded-corner-full border px-md py-xs font-data text-video-title leading-none"
+      className="inline-flex items-center rounded-corner-md border px-lg py-sm font-data text-video-title leading-none"
       style={{ color, borderColor: border, backgroundColor: bg }}
     >
       {label}
