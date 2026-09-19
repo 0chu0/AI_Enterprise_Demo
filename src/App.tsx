@@ -101,7 +101,7 @@ function StoryProgress({ current }: { current: number }) {
         return (
           <span key={label} className="flex items-center gap-md">
             <span
-              className={`flex items-center gap-md rounded-corner-full px-md py-xs text-label-sm ${
+              className={`flex items-center gap-sm rounded-corner-full px-lg py-sm text-label-sm leading-none ${
                 active
                   ? 'bg-brand-primary text-on-brand'
                   : done
@@ -1907,7 +1907,7 @@ function ChangeAgent({ onDone }: { onDone: () => void }) {
             {analysisSteps.map((s, i) => (
               <span key={s} className="flex items-center gap-md">
                 <span
-                  className={`flex items-center gap-sm rounded-corner-full px-md py-xs text-video-title ${
+                  className={`flex items-center gap-sm rounded-corner-full px-lg py-sm text-video-title leading-none ${
                     i < proc.idx ? 'bg-brand-secondary text-brand-primary' : i === proc.idx ? 'bg-brand-primary text-on-brand' : 'bg-bg-faint text-text-tertiary'
                   }`}
                 >
@@ -2664,7 +2664,7 @@ Michael Chen — East China Gas Group`}
                 <button
                   key={t}
                   onClick={() => setTone(t)}
-                  className={`rounded-corner-md px-md py-xs text-label-sm transition-colors ${
+                  className={`rounded-corner-md px-md py-sm text-label-sm transition-colors ${
                     tone === t ? 'bg-brand-secondary text-brand-primary' : 'text-text-tertiary hover:text-text-primary'
                   }`}
                 >
@@ -3353,7 +3353,7 @@ function Permissions({ focusRole }: { focusRole?: string }) {
                 <div className="text-video-title text-text-tertiary">可使用智能体</div>
                 <div className="mt-md flex flex-wrap gap-md">
                   {detail.use.map((a) => (
-                    <span key={a} className="flex items-center gap-sm rounded-corner-md bg-brand-secondary px-md py-xs text-label-sm text-brand-primary">
+                    <span key={a} className="flex items-center gap-sm rounded-corner-md bg-brand-secondary px-md py-sm text-label-sm text-brand-primary">
                       <CheckCircle2 size={14} /> {a}
                     </span>
                   ))}
@@ -3372,7 +3372,7 @@ function Permissions({ focusRole }: { focusRole?: string }) {
                   <div className="text-video-title text-text-tertiary">不能访问</div>
                   <div className="mt-md flex flex-wrap gap-md">
                     {detail.deny.map((a) => (
-                      <span key={a} className="flex items-center gap-sm rounded-corner-md bg-bg-faint px-md py-xs text-label-sm text-danger">
+                      <span key={a} className="flex items-center gap-sm rounded-corner-md bg-bg-faint px-md py-sm text-label-sm text-danger">
                         <Lock size={14} /> {a}
                       </span>
                     ))}
@@ -3446,7 +3446,7 @@ function Permissions({ focusRole }: { focusRole?: string }) {
                     <div className="text-label-sm text-text-primary">{name}</div>
                     <div className="text-video-title text-text-tertiary">{desc}</div>
                   </div>
-                  <span className="shrink-0 rounded-corner-md bg-bg-subtle px-md py-xs text-video-title text-text-secondary">{who}</span>
+                  <span className="shrink-0 rounded-corner-md bg-bg-subtle px-md py-sm text-video-title text-text-secondary">{who}</span>
                 </div>
               ))}
             </div>
