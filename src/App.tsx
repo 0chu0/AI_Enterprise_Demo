@@ -4626,7 +4626,7 @@ const router = createBrowserRouter([
     path: '/',
     element: <ThemeProvider><Layout /></ThemeProvider>,
     children: [
-      { index: true, element: <Navigate to="/dashboard" replace /> },
+      { index: true, element: <Navigate to="/login" replace /> },
       { path: 'dashboard', element: <Dashboard /> },
       { path: 'agents', element: <Agents /> },
       { path: 'agents/design', element: <DesignAgent /> },
