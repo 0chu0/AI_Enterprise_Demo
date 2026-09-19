@@ -19,6 +19,7 @@ import {
   BarChart3,
   Bell,
   BookOpen,
+  Plus,
   RefreshCw,
   Boxes,
   Bot,
@@ -3390,6 +3391,7 @@ function Knowledge({ onNav }: { onNav: (v: View) => void }) {
   const [parseOpen, setParseOpen] = useState(false)
   const [viewLib, setViewLib] = useState<KnowledgeLib | null>(null)
   const [uploadTarget, setUploadTarget] = useState<string | null>(null)
+  const [uploadFile, setUploadFile] = useState<string | null>(null)
   const [question, setQuestion] = useState('')
   const [answer, setAnswer] = useState<(typeof parseIntents)[number] | null>(null)
 
@@ -3402,6 +3404,16 @@ function Knowledge({ onNav }: { onNav: (v: View) => void }) {
     ['今日新增', '128'],
     ['服务智能体', '8'],
   ]
+
+  const sampleDocs = [
+    'DN200调压撬设计说明书.pdf',
+    'GB150-2024压力容器校核报告.docx',
+    '华东LNG项目技术协议v3.pdf',
+    '换热器管板强度计算书.docx',
+    'S30408材质检验报告.pdf',
+    '工程变更影响分析.docx',
+  ]
+  const pickDoc = () => setUploadFile(sampleDocs[Math.floor(Math.random() * sampleDocs.length)])
 
   const ask = () => {
     const q = question.trim()
@@ -3416,7 +3428,7 @@ function Knowledge({ onNav }: { onNav: (v: View) => void }) {
         <Button variant="neutral" iconStart={<RefreshCw size={16} />} onClick={() => toast({ title: '已更新知识库', tone: 'success' })}>
           知识更新
         </Button>
-        <Button variant="neutral" iconStart={<Upload size={16} />} onClick={() => { setUploadTarget(null); setUploadOpen(true) }}>
+        <Button variant="neutral" iconStart={<Upload size={16} />} onClick={() => { setUploadTarget(null); setUploadFile(null); setUploadOpen(true) }}>
           知识上传
         </Button>
         <Button variant="primary" iconStart={<Sparkles size={16} />} onClick={() => { setQuestion(''); setAnswer(null); setParseOpen(true) }}>
@@ -3503,10 +3515,10 @@ function Knowledge({ onNav }: { onNav: (v: View) => void }) {
             <Button
               variant="primary"
               iconStart={<Upload size={16} />}
-              disabled={!uploadTarget}
+              disabled={!uploadTarget || !uploadFile}
               onClick={() => {
                 setUploadOpen(false)
-                toast({ title: `已存入${uploadTarget}`, desc: '文档 .pdf / .docx 已加入解析队列', tone: 'success' })
+                toast({ title: `已存入${uploadTarget}`, desc: `${uploadFile} 已加入解析队列`, tone: 'success' })
               }}
             >
               确认上传
@@ -3515,10 +3527,30 @@ function Knowledge({ onNav }: { onNav: (v: View) => void }) {
         }
       >
         <div className="flex flex-col gap-lg">
-          <div className="flex items-center gap-md rounded-corner-md border border-dashed border-border-primary bg-bg-faint p-lg text-label-sm text-text-secondary">
-            <FileText size={18} className="text-brand-primary" />
-            <span>拖拽或选择 <span className="font-data text-text-primary">.pdf / .docx</span> 文件，选择目标知识库后上传</span>
-          </div>
+          {uploadFile ? (
+            <div className="flex items-center gap-md rounded-corner-md border border-border-primary bg-bg-faint p-lg">
+              <FileText size={18} className="text-brand-primary" />
+              <span className="flex-1 truncate font-data text-label-sm text-text-primary">{uploadFile}</span>
+              <Badge label="已选择" variant="secondary" />
+              <button
+                onClick={() => setUploadFile(null)}
+                aria-label="移除文件"
+                className="flex items-center text-text-tertiary transition-colors hover:text-text-primary"
+              >
+                <X size={16} />
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={pickDoc}
+              className="flex w-full items-center gap-md rounded-corner-md border border-dashed border-border-primary bg-bg-faint p-lg text-left text-label-sm text-text-secondary transition-colors hover:border-brand-primary hover:bg-bg-hover"
+            >
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-corner-full bg-brand-secondary text-brand-primary">
+                <Plus size={18} />
+              </span>
+              <span>点击加号选择 <span className="font-data text-text-primary">.pdf / .docx</span> 文件，选择目标知识库后上传</span>
+            </button>
+          )}
           <div className="text-label-sm text-text-secondary">上传到哪一个知识库？</div>
           <div className="grid gap-md sm:grid-cols-2">
             {knowledgeLibs.map((lib) => {
