@@ -1078,10 +1078,10 @@ function OnboardingGuide({ isOpen, onClose }: { isOpen: boolean; onClose: () => 
         <div className="rounded-corner-md border border-brand-primary bg-brand-secondary p-lg">
           <div className="flex items-center gap-md">
             <Sparkles size={18} className="text-brand-primary" />
-            <span className="text-label text-text-primary">重点演示故事线：研发设计智能闭环</span>
+            <span className="text-label text-text-primary">欢迎使用企业AI智能化平台</span>
           </div>
           <div className="mt-sm text-label-sm text-text-secondary">
-            研发工程师王工收到一个新项目，需要设计一套燃气设备。跟随以下两条主线，即可体验智能体如何贯通研发、变更与客户经营全过程。
+            平台以智能体贯通研发设计、工程变更与客户经营等日常工作。以下为两条常用工作流程，帮助您快速上手。
           </div>
         </div>
 
@@ -1091,7 +1091,7 @@ function OnboardingGuide({ isOpen, onClose }: { isOpen: boolean; onClose: () => 
               <span className="flex size-5 items-center justify-center rounded-corner-full bg-brand-primary text-video-title text-on-brand font-data">
                 1
               </span>
-              故事线一 · 研发设计闭环
+              流程一 · 研发设计闭环
             </div>
             <GuideFlow steps={GUIDE_LINE_1} />
           </div>
@@ -1100,7 +1100,7 @@ function OnboardingGuide({ isOpen, onClose }: { isOpen: boolean; onClose: () => 
               <span className="flex size-5 items-center justify-center rounded-corner-full bg-brand-primary text-video-title text-on-brand font-data">
                 2
               </span>
-              故事线二 · 客户经营闭环
+              流程二 · 客户经营闭环
             </div>
             <GuideFlow steps={GUIDE_LINE_2} />
           </div>
