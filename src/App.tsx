@@ -1321,6 +1321,134 @@ function Login({ onLogin }: { onLogin: () => void }) {
   )
 }
 
+/* 本周任务趋势 — SVG 折线图，不依赖外部图表库。 */
+const weekDays = ['一', '二', '三', '四', '五', '六', '日']
+const weekTasks = [18, 24, 31, 27, 28, 12, 8]
+
+function WeeklyTrendChart() {
+  const W = 320
+  const H = 96
+  const pad = { l: 28, r: 12, t: 8, b: 24 }
+  const iw = W - pad.l - pad.r
+  const ih = H - pad.t - pad.b
+  const max = Math.max(...weekTasks)
+  const min = 0
+  const xs = weekTasks.map((_, i) => pad.l + (i / (weekTasks.length - 1)) * iw)
+  const ys = weekTasks.map((v) => pad.t + ih - ((v - min) / (max - min || 1)) * ih)
+  const polyline = xs.map((x, i) => `${x},${ys[i]}`).join(' ')
+  const area = `${xs[0]},${pad.t + ih} ${polyline} ${xs[xs.length - 1]},${pad.t + ih}`
+  // today is index 4 (Friday in demo)
+  const todayIdx = 4
+
+  return (
+    <div className="flex flex-col gap-md">
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{ height: 96 }} preserveAspectRatio="none">
+        {/* grid lines */}
+        {[0.25, 0.5, 0.75, 1].map((g) => (
+          <line
+            key={g}
+            x1={pad.l} y1={pad.t + ih * (1 - g)}
+            x2={pad.l + iw} y2={pad.t + ih * (1 - g)}
+            stroke="var(--border-primary)" strokeWidth="0.5"
+          />
+        ))}
+        {/* y-axis labels */}
+        {[0, Math.round(max / 2), max].map((v, i) => (
+          <text
+            key={i}
+            x={pad.l - 4} y={pad.t + ih - (v / (max || 1)) * ih + 4}
+            textAnchor="end"
+            style={{ fontSize: 8, fill: 'var(--text-tertiary)', fontFamily: 'var(--font-sans)' }}
+          >
+            {v}
+          </text>
+        ))}
+        {/* area fill */}
+        <polygon points={area} fill="var(--brand-primary)" opacity="0.08" />
+        {/* line */}
+        <polyline points={polyline} fill="none" stroke="var(--brand-primary)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+        {/* dots */}
+        {xs.map((x, i) => (
+          <circle
+            key={i}
+            cx={x} cy={ys[i]} r={todayIdx === i ? 4 : 2.5}
+            fill={todayIdx === i ? 'var(--brand-primary)' : 'var(--surface-bg)'}
+            stroke="var(--brand-primary)"
+            strokeWidth={todayIdx === i ? 2 : 1.5}
+          />
+        ))}
+        {/* x-axis day labels */}
+        {xs.map((x, i) => (
+          <text
+            key={i}
+            x={x} y={H - 4}
+            textAnchor="middle"
+            style={{
+              fontSize: 9,
+              fill: todayIdx === i ? 'var(--brand-primary)' : 'var(--text-tertiary)',
+              fontFamily: 'var(--font-sans)',
+              fontWeight: todayIdx === i ? 600 : 400,
+            }}
+          >
+            {`周${weekDays[i]}`}
+          </text>
+        ))}
+      </svg>
+      {/* summary row */}
+      <div className="flex items-center justify-between text-video-title text-text-tertiary">
+        <span>本周累计 <span className="font-data text-text-primary">{weekTasks.reduce((a, b) => a + b, 0)}</span> 次任务</span>
+        <span>今日 <span className="font-data text-brand-primary">{weekTasks[todayIdx]}</span> 次</span>
+      </div>
+    </div>
+  )
+}
+
+/* 各智能体本日调用占比 — 横向进度条。 */
+const agentUsageData: [string, number, string][] = [
+  ['企业问数智能体', 214, 'bg-brand-primary'],
+  ['图纸设计智能体', 36, 'bg-success'],
+  ['招投标智能体', 31, 'bg-warning'],
+  ['设计数据智能体', 28, 'bg-brand-primary'],
+  ['客户沟通智能体', 22, 'bg-success'],
+  ['质量追溯智能体', 11, 'bg-danger'],
+  ['工程变更智能体', 19, 'bg-warning'],
+  ['客户经营智能体', 17, 'bg-brand-primary'],
+]
+const agentUsageTotal = agentUsageData.reduce((s, [, v]) => s + v, 0)
+
+function AgentUsageBar() {
+  const top5 = [...agentUsageData].sort((a, b) => b[1] - a[1]).slice(0, 5)
+  const othersTotal = agentUsageTotal - top5.reduce((s, [, v]) => s + v, 0)
+  const rows: [string, number, string][] = othersTotal > 0
+    ? [...top5, ['其他智能体', othersTotal, 'bg-text-tertiary']]
+    : top5
+
+  return (
+    <div className="flex flex-col gap-lg">
+      {rows.map(([name, calls, colorCls]) => {
+        const pct = Math.round((calls / agentUsageTotal) * 100)
+        return (
+          <div key={name} className="flex flex-col gap-sm">
+            <div className="flex items-center justify-between text-label-sm">
+              <span className="truncate text-text-primary">{name}</span>
+              <span className="ml-lg flex shrink-0 items-center gap-md text-text-tertiary">
+                <span className="font-data">{calls}</span>
+                <span className="font-data text-text-secondary">{pct}%</span>
+              </span>
+            </div>
+            <div className="h-1.5 overflow-hidden rounded-corner-full bg-bg-subtle">
+              <div
+                className={`h-full rounded-corner-full transition-all ${colorCls}`}
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 function Dashboard({ onNav, onMessages }: { onNav: (v: View) => void; onMessages: () => void }) {
   const onAgents = () => onNav('agents')
   const stats: [string, string, string, string, typeof Activity][] = [
@@ -1425,6 +1553,37 @@ function Dashboard({ onNav, onMessages }: { onNav: (v: View) => void; onMessages
               </button>
             ))}
           </div>
+        </div>
+      </div>
+
+      {/* ── 本周任务趋势 + 各智能体本日调用占比 ── */}
+      <div className="grid gap-xl xl:grid-cols-2">
+        {/* 本周任务趋势折线图 */}
+        <div className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
+          <div className="mb-lg flex items-center justify-between">
+            <div>
+              <div className="text-heading text-text-primary">本周任务趋势</div>
+              <div className="mt-xs text-label-sm text-text-secondary">周一 → 周日 · 每日 AI 任务数量</div>
+            </div>
+            <span className="flex items-center gap-sm rounded-corner-full bg-brand-secondary px-lg py-sm text-video-title text-brand-primary">
+              <Activity size={13} /> 本周
+            </span>
+          </div>
+          <WeeklyTrendChart />
+        </div>
+
+        {/* 各智能体本日调用占比 */}
+        <div className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
+          <div className="mb-lg flex items-center justify-between">
+            <div>
+              <div className="text-heading text-text-primary">各智能体本日调用占比</div>
+              <div className="mt-xs text-label-sm text-text-secondary">今日总调用 420 次</div>
+            </div>
+            <span className="flex items-center gap-sm text-video-title text-success">
+              <span className="size-1.5 rounded-corner-full bg-success" /> 今日
+            </span>
+          </div>
+          <AgentUsageBar />
         </div>
       </div>
 
