@@ -366,13 +366,25 @@ function Status({ label, tone = 'success' }: { label: string; tone?: keyof typeo
   )
 }
 
-/* Plain accent-color text label — for review/approval status columns. */
+/* Plain accent-color text label — for review/approval status columns.
+   Each branch covers the exact values used in taskRows + similar strings. */
 function StatusText({ label }: { label: string }) {
   const color =
-    /已通过|已完成|合格/.test(label) ? STATUS_CFG.success.color
-    : /待审核|待确认|审核中|运行中/.test(label) ? STATUS_CFG.default.color
-    : /驳回|失败|异常/.test(label) ? STATUS_CFG.danger.color
-    : /待处理|处理中/.test(label) ? STATUS_CFG.warning.color
+    // Green — completed / confirmed / sent
+    /已确认|已通过|已完成|已发送|合格/.test(label)
+      ? STATUS_CFG.success.color
+    // Red — rejected / frozen / error
+    : /驳回|失败|异常|已冻结|冻结/.test(label)
+      ? STATUS_CFG.danger.color
+    // Amber — any pending confirmation or review
+    : /待.*确认|待审核|待审批|待处理/.test(label)
+      ? STATUS_CFG.warning.color
+    // Blue — in-progress states
+    : /运行中|处理中|审核中/.test(label)
+      ? STATUS_CFG.default.color
+    // Muted — dash / N/A
+    : /^[—\-]+$|无需/.test(label)
+      ? 'var(--text-tertiary)'
     : undefined
   return (
     <span className="font-data text-label-sm" style={color ? { color } : undefined}>
