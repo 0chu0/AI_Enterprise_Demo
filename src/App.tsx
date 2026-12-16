@@ -1,5 +1,8 @@
+import {Brand,Assembly} from './Identity'
+import {ArrowUpRight,PanelLeft,Menu,User,Clock,Star,Check,CalendarDays,CirclePlay,DraftingCompass,ScanLine,MessagesSquare,FileStack,FileChartColumn,BriefcaseBusiness} from 'lucide-react'
+import Login from './Login'
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation, useNavigate, useOutletContext } from 'react-router'
+import { createHashRouter, Navigate, Outlet, RouterProvider, useLocation, useNavigate, useOutletContext } from 'react-router'
 import {
   Avatar,
   Badge,
@@ -118,13 +121,13 @@ function viewToPath(v: View): string {
 }
 
 /* Shared context passed from Layout to every page via <Outlet context>. */
-type LayoutCtxType = { nav: (v: View) => void; openMessages: () => void }
+type LayoutCtxType = { nav: (v: View) => void; openMessages: (id?:string) => void; guide: () => void }
 
 const STORY_STAGES = ['图纸检索', '方案对比', '设计数据解析', 'PLM 回写', '工程变更预警']
 
 function StoryProgress({ current }: { current: number }) {
   return (
-    <div className="flex flex-wrap items-center gap-md rounded-corner-lg border border-border-primary bg-surface-bg p-lg">
+    <div className="flowtrack flex flex-wrap items-center gap-md rounded-corner-lg border border-border-primary bg-surface-bg p-lg">
       <span className="mr-sm flex items-center gap-md text-label-sm text-text-secondary">
         <Workflow size={16} className="text-brand-primary" /> 研发设计智能闭环
       </span>
@@ -539,6 +542,7 @@ function HeaderSearch({ onNavigate }: { onNavigate: (v: View) => void }) {
   const [cat, setCat] = useState<'agent' | 'task'>('agent')
   const [open, setOpen] = useState(false)
   const query = q.trim()
+  const navigate=useNavigate()
 
   const agentHits = query
     ? agents
@@ -556,7 +560,7 @@ function HeaderSearch({ onNavigate }: { onNavigate: (v: View) => void }) {
   }
 
   return (
-    <div className="relative w-72">
+    <div className="relative w-72" onKeyDown={e=>{if(e.key==='Escape') setOpen(false)}}>
       <InputField
         value={q}
         onChange={(v: string) => {
@@ -623,7 +627,7 @@ function HeaderSearch({ onNavigate }: { onNavigate: (v: View) => void }) {
                   <div className="flex flex-col gap-xs">
                     <div className="px-md pb-xs text-video-title text-text-tertiary">共 {taskHits.length} 条相关任务</div>
                     {taskHits.map((t) => (
-                      <div key={t.id} className="rounded-corner-md bg-bg-faint px-md py-sm">
+                      <button key={t.id} className="rounded-corner-md bg-bg-faint px-md py-sm text-left hover:bg-bg-hover" onClick={()=>{setOpen(false);setQ('');navigate('/tasks',{state:{id:t.id}})}}>
                         <div className="flex items-center justify-between gap-md">
                           <span className="truncate text-label-sm text-text-primary">{t.name}</span>
                           <span className="shrink-0 font-data text-video-title text-text-tertiary">{t.id}</span>
@@ -637,7 +641,7 @@ function HeaderSearch({ onNavigate }: { onNavigate: (v: View) => void }) {
                           </span>
                           <span className="text-text-tertiary">{t.time}</span>
                         </div>
-                      </div>
+                      </button>
                     ))}
                   </div>
                 ) : (
@@ -687,7 +691,23 @@ function Layout() {
   const [guideOpen, setGuideOpen] = useState(false)
   const [activeMsg, setActiveMsg] = useState(messages[0].id)
   const [toasts, setToasts] = useState<Toast[]>([])
-  const guideShownRef = useRef(false)
+  const [drawer,showDrawer] = useState(false)
+  const [slim,collapse] = useState(false)
+  const [read,markRead] = useState(false)
+  const openMessages=(id?:string)=>{if(id)setActiveMsg(id);setMsgOpen(true);markRead(true)}
+  const main = useRef<HTMLElement>(null)
+  useEffect(()=>{main.current?.scrollTo(0,0);showDrawer(false);setMenuOpen(false)},[location.key])
+  useEffect(()=>{
+    const key = (e:KeyboardEvent)=>{
+      if (e.key==='Escape'){showDrawer(false);setMenuOpen(false)}
+      if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){
+        e.preventDefault()
+        document.querySelector<HTMLInputElement>('.quick-search input')?.focus()
+      }
+    }
+    window.addEventListener('keydown',key)
+    return ()=>window.removeEventListener('keydown',key)
+  },[])
 
   const dismissToast = useCallback((id: number) => setToasts((ts) => ts.filter((t) => t.id !== id)), [])
   const pushToast = useCallback((t: Omit<Toast, 'id'>) => {
@@ -696,15 +716,7 @@ function Layout() {
     setTimeout(() => setToasts((ts) => ts.filter((x) => x.id !== id)), 4000)
   }, [])
 
-  useEffect(() => { setTheme('dark') }, [setTheme])
-
-  /* Trigger onboarding guide once after login redirect. */
-  useEffect(() => {
-    if ((location.state as { showGuide?: boolean } | null)?.showGuide && !guideShownRef.current) {
-      guideShownRef.current = true
-      setGuideOpen(true)
-    }
-  }, [location.state])
+  useEffect(() => { setTheme('light') }, [setTheme])
 
   const pathname = location.pathname
 
@@ -723,32 +735,36 @@ function Layout() {
 
   return (
     <ToastCtx.Provider value={pushToast}>
-    <div className="flex h-screen flex-col overflow-hidden bg-brand-tertiary font-sans">
-      {/* Top bar — custom app chrome; kit has no full-width product header component */}
-      <header className="flex shrink-0 items-center gap-xl border-b border-border-primary bg-surface-bg px-xl py-md">
-        <div className="flex w-72 shrink-0 items-center gap-lg">
-          <div className="flex size-10 items-center justify-center rounded-corner-md bg-brand-primary text-on-brand">
-            <Bot size={22} />
-          </div>
-          <div className="leading-tight">
-            <div className="text-label text-text-primary">企业AI智能化平台</div>
-            <div className="text-video-title text-text-tertiary">ENTERPRISE AI · v3.4.2</div>
-          </div>
-        </div>
-        <div className="hidden items-center gap-2xl lg:flex">
-          <span className="text-label-sm text-text-primary">{COMPANY}</span>
-          <StatusPill label="ENV" value="生产环境" tone="bg-success" />
-          <StatusPill label="DATA" value="数据实时同步" tone="bg-brand-primary" />
-          <StatusPill label="AI SVC" value="运行正常" tone="bg-success" />
+
+    <div className={`workspace ${slim?'slim':''} ${drawer?'expanded':''}`}>
+      {drawer&&<button className="veil" onClick={()=>showDrawer(false)} aria-label="收起导航"/>}
+      <aside className="rail">
+        <button onClick={()=>nav('dashboard')} className="nav-brand" aria-label="首页工作台"><Brand compact/></button>
+        <nav>
+         {[[0,3,'工作空间'],[3,5,'企业资源'],[5,8,'系统管理']].map(([start,end,group])=><div key={group}>
+          <small>{group}</small>
+          {navItems.slice(+start,+end).map(({path,label,icon:Icon})=>
+            <button key={path} title={label} aria-current={pathname===path||pathname.startsWith(path+'/')?'page':undefined}
+              onClick={()=>{navigate(path);showDrawer(false)}}><Icon size={18}/><span>{label}</span>
+              {path==='/tasks'&&<em>{taskRows.filter(r=>r.tone==='warning').length}</em>}
+            </button>)}
+         </div>)}
+        </nav>
+        <button className="health" title="查看服务状态" onClick={()=>nav('settings')}><div><i className="online-dot"/>AI 服务运行正常</div><p>GPU 集群负载 <strong>42%</strong></p><span/></button>
+      </aside>
+      <div className="appbody">
+      <header className="bar">
+        <button aria-label="展开导航" className="mob-nav" onClick={()=>showDrawer(true)}><Menu size={21}/></button>
+        <button aria-label="切换导航" className="desk-nav" onClick={()=>collapse(!slim)}><PanelLeft size={18}/></button>
+        <div className="crumb">
+        <span>{COMPANY}</span><ChevronRight size={14}/><b>{pathname==='/dashboard'?'首页工作台':pageTitle[0]}</b>
         </div>
         <div className="ml-auto flex items-center gap-lg">
-          <div className="hidden xl:block">
-            <HeaderSearch onNavigate={nav} />
-          </div>
+          <div className="quick-search"><HeaderSearch onNavigate={nav} /></div>
           <Tooltip content="消息中心" position="bottom">
             <span className="relative inline-flex">
-              <IconButton aria-label="消息中心" variant="subtle" icon={<Bell size={18} />} onClick={() => setMsgOpen(true)} />
-              <span className="pointer-events-none absolute right-1 top-1 size-2 rounded-corner-full bg-danger" />
+              <IconButton aria-label="消息中心" variant="subtle" icon={<Bell size={18} />} onClick={() => openMessages()} />
+              {!read && <span className="pointer-events-none absolute right-1 top-1 size-2 rounded-corner-full bg-danger" />}
             </span>
           </Tooltip>
           <Tooltip content="帮助与合规" position="bottom">
@@ -760,7 +776,7 @@ function Layout() {
               onClick={() => setMenuOpen((v) => !v)}
               className="flex items-center gap-md rounded-corner-full py-xs pl-xs pr-md hover:bg-bg-hover"
             >
-              <Avatar type="initial" initials="王" size="medium" shape="circle" />
+              <span className="initials">王</span>
               <div className="hidden text-left leading-tight sm:block">
                 <div className="text-label-sm text-text-primary">王工</div>
                 <div className="text-video-title text-text-tertiary">研发工程师</div>
@@ -806,37 +822,9 @@ function Layout() {
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1">
-        {/* Fixed sidebar — labeled nav rail */}
-        <aside className="flex w-72 shrink-0 flex-col justify-between border-r border-border-primary bg-surface-bg p-lg">
-          <nav className="flex flex-col gap-md">
-            {navItems.map((item) => (
-              <NavItem
-                key={item.path}
-                icon={item.icon}
-                label={item.label}
-                active={item.path === '/agents' ? pathname.startsWith('/agents') : pathname === item.path}
-                onClick={() => navigate(item.path)}
-              />
-            ))}
-          </nav>
-          <div className="rounded-corner-md bg-bg-faint p-lg">
-            <div className="flex items-center gap-md text-label-sm text-text-secondary">
-              <span className="size-1.5 rounded-corner-full bg-success" />
-              <Cpu size={14} /> AI 服务节点
-            </div>
-            <div className="mt-md flex items-center justify-between text-video-title text-text-tertiary">
-              <span>GPU 集群负载</span>
-              <span className="text-success">42%</span>
-            </div>
-            <div className="mt-sm h-1.5 overflow-hidden rounded-corner-full bg-bg-subtle">
-              <div className="h-full rounded-corner-full bg-success" style={{ width: '42%' }} />
-            </div>
-          </div>
-        </aside>
 
-        <main className="min-w-0 flex-1 overflow-y-auto p-2xl">
-          <div className="mx-auto flex max-w-7xl flex-col gap-2xl">
+        <main ref={main} className="pane">
+          <div className="view">
             {pathname.startsWith('/agents/') && (
               <button
                 onClick={() => navigate('/agents')}
@@ -845,26 +833,19 @@ function Layout() {
                 <ChevronLeft size={16} /> 智能体中心
               </button>
             )}
-            <header className="flex flex-wrap items-end justify-between gap-lg">
+            {pathname!=='/dashboard' && <header className="pagehead flex flex-wrap items-end justify-between gap-lg">
               <div>
                 <div className="text-title text-text-primary">{pageTitle[0]}</div>
                 <div className="mt-xs text-label-sm text-text-secondary">{pageTitle[1]}</div>
               </div>
-              {pathname === '/dashboard' && (
-                <Button variant="primary" iconStart={<Sparkles size={16} />} onClick={() => navigate('/agents/design')}>
-                  开始设计任务
-                </Button>
-              )}
               {pathname === '/permissions' && (
                 <span className="flex items-center gap-md rounded-corner-full bg-brand-secondary px-lg py-sm text-label-sm text-brand-primary">
                   <ShieldCheck size={16} /> RBAC · 五级权限
                 </span>
               )}
               {pathname === '/settings' && <Status label="运行正常" />}
-            </header>
-
-            {/* Page content rendered by the router */}
-            <Outlet context={{ nav, openMessages: () => setMsgOpen(true) } satisfies LayoutCtxType} />
+            </header>}
+            <Outlet key={location.key} context={{nav,openMessages,guide:()=>setGuideOpen(true)} satisfies LayoutCtxType} />
           </div>
         </main>
       </div>
@@ -1056,20 +1037,9 @@ function GuideFlow({ steps }: { steps: { agent: string; step: string }[] }) {
 }
 
 function OnboardingGuide({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
-  const [ack, setAck] = useState(false)
-  const toast = useToast()
-
-  const handleClose = () => {
-    if (!ack) {
-      toast({ title: '请先阅读指引', desc: '勾选「我已知晓上述功能」后即可关闭', tone: 'warning' })
-      return
-    }
-    onClose()
-    toast({ title: '您可以开始使用', desc: '祝您使用愉快，可随时在帮助中心重新查看指引', tone: 'success' })
-  }
-
+  const navigate=useNavigate()
   return (
-    <Modal isOpen={isOpen} onClose={handleClose} title="新手指引" size="large">
+    <Modal isOpen={isOpen} onClose={onClose} title="演示指南" size="large">
       <div className="flex flex-col gap-xl">
         <div className="rounded-corner-md border border-brand-primary bg-brand-secondary p-lg">
           <div className="flex items-center gap-md">
@@ -1107,218 +1077,14 @@ function OnboardingGuide({ isOpen, onClose }: { isOpen: boolean; onClose: () => 
         </div>
 
         <div className="flex flex-col gap-md border-t border-border-primary pt-lg sm:flex-row sm:items-center sm:justify-between">
-          <Checkbox label="我已知晓上述功能" defaultChecked={ack} onChange={setAck} />
-          <Button variant="primary" size="small" disabled={!ack} onClick={handleClose} iconEnd={<ArrowRight size={16} />}>
-            开始使用
-          </Button>
+          <Button variant="primary" onClick={()=>{onClose();navigate('/agents/design')}} iconEnd={<ArrowRight size={16}/>}>开始研发设计</Button>
+          <Button variant="neutral" onClick={()=>{onClose();navigate('/agents/customer')}} iconEnd={<ArrowRight size={16}/>}>开始客户经营</Button>
         </div>
       </div>
     </Modal>
   )
 }
 
-function Login() {
-  const navigate = useNavigate()
-  const [mode, setMode] = useState<'account' | 'phone'>('account')
-  const [account, setAccount] = useState('wanggong')
-  const [password, setPassword] = useState('12345678')
-  const [showPw, setShowPw] = useState(false)
-  const [error, setError] = useState('')
-  const [phone, setPhone] = useState('')
-  const [sentCode, setSentCode] = useState('')
-  const [code, setCode] = useState('')
-  const [loading, setLoading] = useState(false)
-
-  const phoneValid = /^\d{11}$/.test(phone)
-  const codeValid = /^\d{6}$/.test(code)
-  // 账号只要识别到是英文即可；研发工程师密码统一为 12345678
-  const accountValid = /^[A-Za-z]+$/.test(account.trim())
-  const canLogin = mode === 'account' ? accountValid && password.length > 0 : codeValid
-
-  const sendCode = () => {
-    if (!phoneValid) return
-    setSentCode(String(Math.floor(100000 + Math.random() * 900000)))
-  }
-  const submit = () => {
-    if (!canLogin || loading) return
-    if (mode === 'account') {
-      if (!accountValid) {
-        setError('企业账号需为英文字母')
-        return
-      }
-      if (password !== '12345678') {
-        setError('密码错误，研发工程师登录密码为 12345678')
-        return
-      }
-    }
-    setError('')
-    setLoading(true)
-    // 模拟服务端权限识别后再进入平台
-    setTimeout(() => navigate('/dashboard', { state: { showGuide: true } }), 1800)
-  }
-
-  return (
-    <div className="min-h-screen bg-surface-dark font-sans text-on-brand lg:grid lg:grid-cols-2">
-      <div className="relative hidden overflow-hidden border-r border-border-primary p-2xl lg:flex lg:flex-col lg:justify-between">
-        <div
-          className="absolute inset-0 opacity-50"
-          style={{
-            backgroundImage:
-              'linear-gradient(var(--border-primary) 1px, transparent 1px), linear-gradient(90deg, var(--border-primary) 1px, transparent 1px)',
-            backgroundSize: 'var(--space-2xl) var(--space-2xl)',
-          }}
-        />
-        <div className="relative flex items-center gap-lg">
-          <div className="flex size-12 items-center justify-center rounded-corner-lg bg-brand-primary">
-            <Bot size={24} />
-          </div>
-          <div>
-            <div className="text-heading">{COMPANY}</div>
-            <div className="text-label-sm text-text-secondary">ENTERPRISE AI PLATFORM</div>
-          </div>
-        </div>
-        <div className="relative max-w-xl">
-          <div className="text-title">
-            1 个企业AI智能化平台
-            <br />
-            <span className="text-brand-primary">8 大业务智能体</span>
-          </div>
-          <div className="mt-xl text-label text-text-secondary">
-            统一接入企业知识库、ERP、PLM、MES、WMS、CRM 等业务系统，让 AI 成为企业流程中的智能执行入口。
-          </div>
-          <div className="mt-2xl grid grid-cols-3 gap-xl">
-            {[
-              ['6', '接入业务系统'],
-              ['8', '在线智能体'],
-              ['1,284', '今日AI任务'],
-            ].map(([value, label]) => (
-              <div key={label} className="rounded-corner-lg border border-border-primary bg-bg-faint p-xl">
-                <div className="text-heading">{value}</div>
-                <div className="mt-xs text-video-title text-text-secondary">{label}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-        <div className="relative flex items-center gap-md text-label-sm text-text-secondary">
-          <span className="size-2 rounded-corner-full bg-success" />
-          生产环境运行正常 <span>·</span> 数据实时同步 <span>·</span> 等保三级
-        </div>
-      </div>
-      <div className="flex items-center justify-center p-2xl">
-        <div className="w-full max-w-md">
-          <div className="mb-2xl lg:hidden">
-            <div className="text-heading">{COMPANY}</div>
-            <div className="text-label-sm text-text-secondary">ENTERPRISE AI PLATFORM</div>
-          </div>
-          <div className="text-title">{mode === 'account' ? '账号登录' : '手机验证码登录'}</div>
-          <div className="mt-xs text-label-sm text-text-secondary">
-            {mode === 'account' ? '请使用企业统一身份认证账号登录' : '请输入手机号获取验证码后登录'}
-          </div>
-          <div className="mt-2xl flex flex-col gap-xl">
-            {mode === 'account' ? (
-              <>
-                <InputField
-                  label="企业账号"
-                  value={account}
-                  onChange={(v) => {
-                    setAccount(v)
-                    setError('')
-                  }}
-                  prefix={<Bot size={16} />}
-                />
-                <InputField
-                  label="登录密码"
-                  type={showPw ? 'text' : 'password'}
-                  value={password}
-                  onChange={(v) => {
-                    setPassword(v)
-                    setError('')
-                  }}
-                  placeholder="请输入登录密码"
-                  prefix={<ShieldCheck size={16} />}
-                  suffix={
-                    <button
-                      type="button"
-                      onClick={() => setShowPw((s) => !s)}
-                      aria-label={showPw ? '隐藏密码' : '显示密码'}
-                      className="flex items-center text-text-tertiary transition-colors hover:text-text-primary"
-                    >
-                      {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
-                    </button>
-                  }
-                />
-                {error && (
-                  <div className="flex items-center gap-sm text-label-sm text-danger">
-                    <AlertTriangle size={14} /> {error}
-                  </div>
-                )}
-                <div className="flex items-center justify-between">
-                  <Checkbox label="记住本机" defaultChecked />
-                  <Button variant="subtle" size="small" onClick={() => setMode('phone')}>
-                    忘记密码
-                  </Button>
-                </div>
-              </>
-            ) : (
-              <>
-                <InputField
-                  label="手机号"
-                  value={phone}
-                  onChange={(v) => setPhone(v.replace(/\D/g, '').slice(0, 11))}
-                  placeholder="请输入 11 位手机号"
-                  prefix={<Phone size={16} />}
-                />
-                <div className="flex items-end gap-md">
-                  <div className="flex-1">
-                    <InputField
-                      label="验证码"
-                      value={code}
-                      onChange={(v) => setCode(v.replace(/\D/g, '').slice(0, 6))}
-                      placeholder="6 位验证码"
-                      prefix={<KeyRound size={16} />}
-                    />
-                  </div>
-                  <Button variant="neutral" disabled={!phoneValid} onClick={sendCode}>
-                    发送验证码
-                  </Button>
-                </div>
-                {sentCode && (
-                  <div className="flex items-center gap-md rounded-corner-md bg-bg-faint px-lg py-md text-label-sm text-text-secondary">
-                    <ShieldCheck size={16} className="text-success" /> 验证码已发送：
-                    <span className="font-data text-text-primary">{sentCode}</span>
-                    <span className="text-text-tertiary">（演示环境自动填入）</span>
-                  </div>
-                )}
-                <Button variant="subtle" size="small" onClick={() => setMode('account')}>
-                  ← 返回账号登录
-                </Button>
-              </>
-            )}
-            <Button variant="primary" onClick={submit} disabled={!canLogin || loading} iconEnd={loading ? undefined : <ArrowRight size={16} />}>
-              {loading ? (
-                <span className="flex items-center gap-md">
-                  <Loader2 size={16} className="animate-spin" /> 正在权限识别…
-                </span>
-              ) : (
-                '登录平台'
-              )}
-            </Button>
-          </div>
-          <div className="mt-xl rounded-corner-lg border border-border-primary bg-bg-faint p-xl">
-            <div className="flex items-center gap-md text-label text-text-primary">
-              <ShieldCheck size={16} /> 单点登录 SSO 已启用
-            </div>
-            <div className="mt-sm text-label-sm text-text-secondary">
-              登录后系统将按角色（研发工程师）自动识别可用智能体与数据权限。
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-/* 本周任务趋势 — SVG 折线图，不依赖外部图表库。 */
 const weekDays = ['一', '二', '三', '四', '五', '六', '日']
 const weekTasks = [18, 24, 31, 27, 28, 12, 8]
 
@@ -1401,16 +1167,7 @@ function WeeklyTrendChart() {
 }
 
 /* 各智能体本日调用占比 — 横向进度条。 */
-const agentUsageData: [string, number, string][] = [
-  ['企业问数智能体', 214, 'bg-brand-primary'],
-  ['图纸设计智能体', 36, 'bg-success'],
-  ['招投标智能体', 31, 'bg-warning'],
-  ['设计数据智能体', 28, 'bg-brand-primary'],
-  ['客户沟通智能体', 22, 'bg-success'],
-  ['质量追溯智能体', 11, 'bg-danger'],
-  ['工程变更智能体', 19, 'bg-warning'],
-  ['客户经营智能体', 17, 'bg-brand-primary'],
-]
+const agentUsageData: [string,number,string][]=agents.map(([name,,calls],i)=>[name,Number(calls),['bg-brand-primary','bg-success','bg-warning','bg-brand-primary','bg-success','bg-warning','bg-brand-primary','bg-danger'][i]])
 const agentUsageTotal = agentUsageData.reduce((s, [, v]) => s + v, 0)
 
 function AgentUsageBar() {
@@ -1446,248 +1203,97 @@ function AgentUsageBar() {
   )
 }
 
-function Dashboard() {
-  const { nav: onNav, openMessages: onMessages } = useOutletContext<LayoutCtxType>()
-  const onAgents = () => onNav('agents')
-  const stats: [string, string, string, string, typeof Activity][] = [
-    ['今日AI任务', '28', '+6', 'text-brand-primary', Activity],
-    ['已完成', '24', '85.7%', 'text-success', CheckCircle2],
-    ['待人工审核', '3', '需处理', 'text-warning', Clock3],
-    ['异常预警', '1', '高风险', 'text-danger', AlertTriangle],
-  ]
-  // [标题, 状态, 色调, 描述, 进度, 跳转目标智能体]
-  const tasks: [string, string, 'success' | 'warning' | 'default', string, number, View][] = [
-    ['图纸智能检索', '已完成', 'success', 'TK-20260821-1042 · 图纸设计智能体 · 已找到 5 个相似历史方案', 100, 'design'],
-    ['技术协议参数提取', '处理中', 'warning', 'TK-20260821-1039 · 设计数据智能体 · 正在解析技术协议，共识别 42 项参数', 62, 'dataAgent'],
-    ['工程变更影响分析', '待确认', 'default', 'TK-20260821-1036 · 工程变更智能体 · 发现 7 项下游影响，2 项高风险', 100, 'changeAgent'],
-    ['客户邮件回复', '已完成', 'success', 'TK-20260821-1031 · 客户沟通智能体 · 英文邮件草稿已生成', 100, 'mailbox'],
-  ]
-  const live: [string, string, string][] = [
-    ['已完成技术协议解析', '今天 14:32', 'bg-success'],
-    ['发现工程变更影响 EC-20260821-003', '今天 14:28', 'bg-warning'],
-    ['ERP 数据同步完成', '今天 14:15', 'bg-brand-primary'],
-    ['新增历史图纸 128 份', '今天 13:56', 'bg-brand-primary'],
-    ['质量异常批次 LOT-0819-07 已冻结', '今天 13:42', 'bg-danger'],
-    ['招投标文件解析完成', '今天 13:20', 'bg-success'],
-  ]
-  return (
-    <>
-      <div className="grid grid-cols-2 gap-xl xl:grid-cols-4">
-        {stats.map(([label, value, delta, tone, Icon]) => (
-          <div key={label} className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-md text-label-sm text-text-secondary">
-                <span className={`size-1.5 rounded-corner-full ${tone.replace('text-', 'bg-')}`} />
-                {label}
-              </span>
-              <Icon size={16} className={tone} />
-            </div>
-            <div className="mt-lg flex items-end justify-between">
-              <div className={`font-data text-title ${tone}`}>{value}</div>
-              <Badge label={delta} variant={label === '异常预警' ? 'danger' : label === '待人工审核' ? 'warning' : 'secondary'} />
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <div className="grid gap-xl xl:grid-cols-[1fr_340px]">
-        <div className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
-          <div className="mb-lg flex items-center justify-between">
-            <div>
-              <div className="text-heading text-text-primary">我的智能工作</div>
-              <div className="mt-xs text-label-sm text-text-secondary">近期由智能体执行的任务</div>
-            </div>
-            <Button variant="subtle" size="small" onClick={() => onNav('tasks')} iconEnd={<ArrowRight size={16} />}>
-              全部任务
-            </Button>
-          </div>
-          <div className="flex flex-col gap-md">
-            {tasks.map(([title, status, tone, desc, progress, target]) => (
-              <div key={title} className="rounded-corner-md bg-bg-faint p-lg">
-                <div className="flex items-center justify-between gap-lg">
-                  <div className="flex min-w-0 items-center gap-lg">
-                    <div className="flex size-9 shrink-0 items-center justify-center rounded-corner-md bg-brand-secondary text-brand-primary">
-                      <Sparkles size={16} />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-md">
-                        <span className="text-label text-text-primary">{title}</span>
-                        <Status label={status} tone={tone} />
-                      </div>
-                      <div className="mt-xs truncate text-label-sm text-text-secondary">{desc}</div>
-                    </div>
-                  </div>
-                  <Button variant={status === '处理中' ? 'primary' : 'neutral'} size="small" onClick={() => onNav(target)}>
-                    {status === '已完成' ? '查看详情' : '继续处理'}
-                  </Button>
-                </div>
-                {status === '处理中' && (
-                  <div className="mt-md h-1.5 overflow-hidden rounded-corner-full bg-bg-subtle">
-                    <div className="h-full rounded-corner-full bg-brand-primary" style={{ width: `${progress}%` }} />
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-md text-heading text-text-primary">
-              <Sparkles size={18} className="text-brand-primary" /> AI 实时动态
-            </div>
-            <span className="flex items-center gap-sm text-video-title text-success">
-              <span className="size-1.5 rounded-corner-full bg-success" /> LIVE
-            </span>
-          </div>
-          <div className="mt-lg flex flex-col gap-lg">
-            {live.map(([item, time, tone]) => (
-              <button key={item} onClick={onMessages} className="flex gap-md text-left hover:opacity-80">
-                <span className={`mt-xs size-2 shrink-0 rounded-corner-full ${tone}`} />
-                <span>
-                  <span className="block text-label-sm text-text-primary">{item}</span>
-                  <span className="text-video-title text-text-tertiary">{time}</span>
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* ── 本周任务趋势 + 各智能体本日调用占比 ── */}
-      <div className="grid gap-xl xl:grid-cols-2">
-        {/* 本周任务趋势折线图 */}
-        <div className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
-          <div className="mb-lg flex items-center justify-between">
-            <div>
-              <div className="text-heading text-text-primary">本周任务趋势</div>
-              <div className="mt-xs text-label-sm text-text-secondary">周一 → 周日 · 每日 AI 任务数量</div>
-            </div>
-            <span className="flex items-center gap-sm rounded-corner-full bg-brand-secondary px-lg py-sm text-video-title text-brand-primary">
-              <Activity size={13} /> 本周
-            </span>
-          </div>
-          <WeeklyTrendChart />
-        </div>
-
-        {/* 各智能体本日调用占比 */}
-        <div className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
-          <div className="mb-lg flex items-center justify-between">
-            <div>
-              <div className="text-heading text-text-primary">各智能体本日调用占比</div>
-              <div className="mt-xs text-label-sm text-text-secondary">今日总调用 420 次</div>
-            </div>
-            <span className="flex items-center gap-sm text-video-title text-success">
-              <span className="size-1.5 rounded-corner-full bg-success" /> 今日
-            </span>
-          </div>
-          <AgentUsageBar />
-        </div>
-      </div>
-
-      <div className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
-        <div className="mb-lg flex items-center justify-between">
-          <div className="text-heading text-text-primary">我的常用智能体</div>
-          <Button variant="subtle" size="small" onClick={onAgents}>
-            查看全部
-          </Button>
-        </div>
-        <div className="grid gap-xl md:grid-cols-2 xl:grid-cols-4">
-          {agents.map(([name, desc, calls], i) => {
-            const route: View = agentRoutes[i]
-            return (
-              <div key={name} className="rounded-corner-md bg-bg-faint p-lg">
-                <div className="flex items-center justify-between">
-                  <div className="flex size-8 items-center justify-center rounded-corner-md bg-brand-secondary text-brand-primary">
-                    <Bot size={16} />
-                  </div>
-                  <Status label="运行中" />
-                </div>
-                <div className="mt-lg text-label text-text-primary">{name}</div>
-                <div className="mt-xs min-h-10 text-label-sm text-text-secondary">{desc}</div>
-                <div className="mt-lg flex items-center justify-between">
-                  <span className="text-video-title text-text-secondary">今日调用 {calls} 次</span>
-                  <Button variant="subtle" size="small" onClick={() => onNav(route)}>
-                    进入
-                  </Button>
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      </div>
-    </>
-  )
+const glyphs=[DraftingCompass,FileChartColumn,GitCompareArrows,BarChart3,BriefcaseBusiness,FileStack,MessagesSquare,ScanLine]
+const hues=['#2865f7','#7154ec','#118ac4','#0ca484','#ed8c28','#5567dd','#4474ef','#1ba382']
+function AgentGlyph({n}:{n:number}){
+ const Glyph=glyphs[n]
+ return <span className="symbol" style={{color:hues[n],backgroundColor:hues[n]+'13'}}><Glyph size={21}/></span>
+}
+function Sparkline({n}:{n:number}){
+ const path=[
+ 'M0 31 C12 33 12 17 24 21S40 34 50 21S65 7 75 13S89 24 100 10L110 3',
+ 'M0 27 C9 20 17 29 27 23S40 9 50 15S63 28 73 17S85 4 95 9L110 3',
+ 'M0 28 C11 29 16 10 28 15S46 32 59 19S71 9 81 19S94 22 110 8',
+ 'M0 26 C10 22 14 28 24 24S39 5 46 12S58 35 72 22S92 21 110 22'][n]
+ return <svg viewBox="0 0 112 42" aria-hidden="true" className="spark">
+  <defs><linearGradient id={'sp'+n} x2="0" y2="1"><stop stopColor="currentColor" stopOpacity=".21"/><stop offset="100%" stopColor="currentColor" stopOpacity="0"/></linearGradient></defs>
+  <path d={path+'V42H0Z'} fill={'url(#sp'+n+')'}/><path d={path} stroke="currentColor" strokeWidth="2" fill="none"/>
+ </svg>
 }
 
-function Agents() {
-  const { nav: onEnter } = useOutletContext<LayoutCtxType>()
-  return (
-    <div className="flex flex-col gap-2xl">
-      <div className="flex items-center gap-lg">
-        <Status label="8 个智能体运行中" />
-        <span className="text-label-sm text-text-secondary">今日调用 420 次</span>
-      </div>
-      {agentGroups.map(({ group, accent, range }) => (
-        <div key={group} className="flex flex-col gap-lg">
-          <div className="flex items-center gap-md">
-            <span className={`h-4 w-1 rounded-corner-full ${accent}`} />
-            <span className="text-label text-text-primary">{group}</span>
-          </div>
-          <div className="grid gap-xl md:grid-cols-2 xl:grid-cols-3">
-            {agents.slice(range[0], range[1]).map(([name, desc, calls, dept, source], i) => (
-              <div key={name} className="flex flex-col rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
-                <div className="flex items-center justify-between">
-                  <div className="flex size-10 items-center justify-center rounded-corner-md bg-brand-secondary text-brand-primary">
-                    <Bot size={20} />
-                  </div>
-                  <Status label="运行中" />
-                </div>
-                <div className="mt-lg text-heading text-text-primary">{name}</div>
-                <div className="mt-xs min-h-10 text-label-sm text-text-secondary">{desc}</div>
-                <div className="mt-lg grid grid-cols-3 gap-lg rounded-corner-md bg-bg-faint p-lg">
-                  <div>
-                    <div className="font-data text-label text-brand-primary">{calls}</div>
-                    <div className="text-video-title text-text-tertiary">今日调用</div>
-                  </div>
-                  <div>
-                    <div className="font-data text-label text-text-primary">{18 + i * 6}</div>
-                    <div className="text-video-title text-text-tertiary">服务人数</div>
-                  </div>
-                  <div>
-                    <div className="font-data text-label text-text-primary">14:32</div>
-                    <div className="text-video-title text-text-tertiary">最近运行</div>
-                  </div>
-                </div>
-                <div className="mt-lg flex flex-col gap-sm text-label-sm">
-                  <div className="flex justify-between">
-                    <span className="text-text-tertiary">所属部门</span>
-                    <span className="text-text-primary">{dept}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-text-tertiary">数据源</span>
-                    <span className="text-text-primary">{source}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-text-tertiary">权限范围</span>
-                    <span className="text-text-primary">{group === '研发设计' ? '研发人员' : '授权岗位'}</span>
-                  </div>
-                </div>
-                <Button
-                  className="mt-lg"
-                  variant="neutral"
-                  iconStart={<ArrowRight size={16} />}
-                  onClick={() => onEnter(agentRoutes[range[0] + i])}
-                >
-                  进入智能体
-                </Button>
-              </div>
-            ))}
-          </div>
-        </div>
-      ))}
+function Dashboard() {
+ const {nav,openMessages,guide}=useOutletContext<LayoutCtxType>()
+ const navigate=useNavigate()
+ const today=taskRows.filter(r=>!r.time.includes('昨天'))
+ const [attention,focus]=useState(true)
+ const needs=today.filter(r=>r.tone==='warning'||r.tone==='danger')
+ const count=(tone:TaskTone)=>today.filter(r=>r.tone===tone).length
+ const stats=[
+   ['今日 AI 任务',today.length,'全部',Layers,'#2966ed'],
+   ['已完成',count('success'),'已完成',CheckCircle2,'#09a987'],
+   ['待人工审核',count('warning'),'待审核',Clock3,'#ee941f'],
+   ['异常预警',count('danger'),'异常',AlertTriangle,'#ea5969']
+ ] as const
+ const [hr]=[new Date().getHours()]
+ return <div className="overview">
+  <section className="welcome">
+    <div className="inside"><h1>{hr<6?'夜深了':hr<12?'上午好':hr<18?'下午好':'晚上好'}，王工</h1>
+    <p>今天有 <b>{count('warning')}</b> 项任务待审核，<b>{count('danger')}</b> 条异常预警需要关注。</p>
+    <div><button onClick={()=>nav('design')}><Plus size={17}/>开始设计任务</button>
+    <button onClick={guide}><CirclePlay size={16}/>演示指南</button></div></div>
+    <Assembly/>
+  </section>
+  <div className="daily">{stats.map(([label,num,filter,Icon,c],i)=><button className="surface" key={label} style={{color:c}} onClick={()=>navigate('/tasks',{state:{filter,today:true}})}>
+   <span><Icon size={17} color={c}/>{label}</span><b>{num}</b><Sparkline n={i}/>
+  </button>)}</div>
+  <div className="surface launches">
+    <div className="caption"><h2>智能体快捷入口</h2><button onClick={()=>nav('agents')}>全部智能体 <ChevronRight size={15}/></button></div>
+    <div>{agents.map(([name],i)=><button key={name} onClick={()=>nav(agentRoutes[i])}><AgentGlyph n={i}/>{name.replace('智能体','')}</button>)}</div>
+  </div>
+  <div className="dual">
+    <div className="surface queue">
+      <div className="caption"><h2>我的任务</h2><div className="choices">{['待处理','最近任务'].map((v,i)=><button key={v} className={attention===(i===0)?'chosen':''} onClick={()=>focus(!i)}>{v}</button>)}</div><button onClick={()=>nav('tasks')}>全部任务 <ChevronRight size={15}/></button></div>
+      {(attention?needs:today).slice(0,4).map(t=><button key={t.id} className="tasklink" onClick={()=>navigate('/tasks',{state:{id:t.id}})}>
+        <AgentGlyph n={agents.findIndex(a=>a[0]===t.agent)}/>
+        <div><b>{t.name}</b><p>{t.agent}　·　{t.time}</p></div>
+        <span className={'tag '+t.tone}>{statuses[t.tone]}</span><ChevronRight size={15}/>
+      </button>)}
     </div>
-  )
+    <div className="surface news">
+      <div className="caption"><h2>AI 实时动态</h2><button onClick={()=>openMessages()}>消息中心 <ChevronRight size={15}/></button></div>
+      {[0,3,1,2].map(i=><button className={'newsitem '+messages[i].tone} key={i} onClick={()=>openMessages(messages[i].id)}>
+        <i/><div><b>{messages[i].title}</b><p>{messages[i].time}</p></div></button>)}
+    </div>
+    <div className="surface chart"><div className="caption"><h2>本周任务趋势</h2><small>每日 AI 任务数</small></div><WeeklyTrendChart/></div>
+    <div className="surface chart"><div className="caption"><h2>智能体调用占比</h2><small>今日 {agentUsageTotal} 次</small></div><AgentUsageBar/></div>
+  </div>
+ </div>
+}
+function Agents(){
+ const {nav}=useOutletContext<LayoutCtxType>()
+ const [group,choose]=useState('全部')
+ const [query,type]=useState('')
+ const shown=agents.map((a,n)=>({a,n,cat:agentGroups.find(g=>n>=g.range[0]&&n<g.range[1])!.group}))
+    .filter(({a,cat})=>(group==='全部'||cat===group)&&a.join(' ').toLowerCase().includes(query.trim().toLowerCase()))
+ return <div className="catalog">
+  <div className="control">
+    <nav>{['全部',...agentGroups.map(g=>g.group)].map(g=><button key={g} className={group===g?'chosen':''} onClick={()=>choose(g)}>{g}{g==='全部'?' · 8':''}</button>)}</nav>
+    <label><Search size={16}/><input value={query} onChange={e=>type(e.target.value)} placeholder="搜索智能体、部门或数据源"/></label>
+  </div>
+  <div className="catalog-grid">
+    {shown.map(({a:[name,desc,num,dept,source],n,cat})=>
+     <article key={n} className="surface agentcard">
+       <div className="top"><AgentGlyph n={n}/><span>运行中</span></div>
+       <h2>{name}</h2><p>{desc}</p>
+       <div className="meta">
+        <div><span>所属部门</span>{dept}</div><div><span>数据源</span>{source}</div><div><span>权限范围</span>{cat==='研发设计'?'研发人员':'授权岗位'}</div>
+       </div>
+       <footer><small title={`服务 ${18+n*6} 人 · 最近运行 14:32`}>今日调用 <b>{num}</b> 次</small>
+       <button onClick={()=>nav(agentRoutes[n])}>进入智能体<ArrowUpRight size={16}/></button></footer>
+     </article>)}
+   </div>
+   {!shown.length&&<div className="no-result">没有符合条件的智能体 <button onClick={()=>{type('');choose('全部')}}>清空筛选</button></div>}
+ </div>
 }
 
 type HistoryPlan = {
@@ -1721,6 +1327,7 @@ function DesignAgent() {
   const [plan, setPlan] = useState<HistoryPlan | null>(null)
   const [advice, setAdvice] = useState(false)
   const proc = useProcessing(searchSteps.length)
+  const [preview,showDrawing]=useState<HistoryPlan|null>(null)
 
   useEffect(() => {
     if (proc.done && phase === 'input') setPhase('results')
@@ -1728,9 +1335,9 @@ function DesignAgent() {
 
   // [参数项, 历史方案值, 当前需求值, 是否变化]
   const diffs: [string, string, string, boolean][] = [
-    ['设计压力', plan?.pressure ?? '1.6MPa', '2.5MPa', true],
-    ['公称管径', plan?.dn ?? 'DN200', 'DN200', false],
-    ['材质', plan?.mat ?? '304不锈钢', '304不锈钢', false],
+    ['设计压力', plan?.pressure ?? '1.6MPa', '2.5MPa', plan?.pressure!=='2.5MPa'],
+    ['公称管径', plan?.dn ?? 'DN200', 'DN200', plan?.dn!=='DN200'],
+    ['材质', plan?.mat ?? '304不锈钢', '304不锈钢', plan?.mat!=='304不锈钢'],
     ['输送介质', '天然气', '天然气', false],
     ['设计温度', '150℃', '180℃', true],
     ['法兰标准', 'HG/T 20592', 'HG/T 20615', true],
@@ -1738,6 +1345,7 @@ function DesignAgent() {
 
   return (
     <div className="flex flex-col gap-xl">
+      <Drawing plan={preview} close={()=>showDrawing(null)}/>
       <StoryProgress current={phase === 'compare' ? 1 : 0} />
 
       {phase !== 'compare' && (
@@ -1808,7 +1416,7 @@ function DesignAgent() {
                         <Button
                           variant="subtle"
                           size="small"
-                          onClick={() => toast({ title: `已打开图纸 ${randomDrawingCode()}`, tone: 'info' })}
+                          onClick={() => showDrawing(p)}
                         >
                           查看图纸
                         </Button>
@@ -1844,7 +1452,7 @@ function DesignAgent() {
           <div className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
             <div className="text-heading text-text-primary">AI 处理状态</div>
             <div className="mt-lg">
-              <Stepper steps={searchSteps} idx={proc.idx < 0 ? 0 : proc.idx} />
+              <Stepper steps={searchSteps} idx={proc.idx} />
             </div>
             {proc.running && <div className="text-label-sm text-warning">正在检索企业历史图纸库……</div>}
           </div>
@@ -1898,15 +1506,15 @@ function DesignAgent() {
 
           <Panel title="AI 结论" subtitle="基于设计规范与历史方案的分析建议" icon={Sparkles}>
             <div className="text-label-sm text-text-secondary">
-              当前需求与历史方案 {plan.id} 整体匹配度 {plan.sim}%，建议重点调整设计压力相关参数，并重新校核壁厚及相关设计计算。
+              当前需求与历史方案 {plan.id} 整体匹配度 {plan.sim}%，请核对{diffs.filter(row=>row[3]).map(row=>row[0]).join('、')}。
             </div>
             {advice && (
               <div className="mt-lg rounded-corner-md bg-bg-faint p-lg">
                 <div className="text-label-sm text-text-primary">设计建议</div>
                 <ul className="mt-sm flex flex-col gap-xs text-label-sm text-text-secondary">
-                  <li>· 设计压力升至 2.5MPa，筒体最小壁厚按 GB 150 重新校核（初算 +2.4mm）。</li>
-                  <li>· 连接法兰由 PN16 升级为 PN25，复核密封面与螺栓等级。</li>
-                  <li>· 保持 DN200 / 304 材质与介质天然气不变，可直接复用管路布置。</li>
+                  <li>· 设计压力为 2.5MPa，请重新校核设计参数。</li>
+                  <li>· 核对当前项目采用的法兰标准。</li>
+                  <li>· 核对当前 DN200 管径、304 材质和天然气介质要求。</li>
                 </ul>
                 <div className="mt-lg flex flex-wrap gap-md">
                   <span className="text-video-title text-text-tertiary">依据来源</span>
@@ -1943,7 +1551,8 @@ function DesignAgent() {
               variant="primary"
               onClick={() => {
                 setConfirmOpen(false)
-                toast({ title: '已创建设计任务 DT-20260918-042', desc: '状态：等待王工人工确认', tone: 'success' })
+                toast({title:'已创建设计任务',desc:'参考方案 '+plan?.id,tone:'success'})
+                onSubmitTask()
               }}
             >
               确认创建
@@ -1952,7 +1561,7 @@ function DesignAgent() {
         }
       >
         <div className="flex flex-col gap-lg">
-          <div className="text-label text-text-primary">方案 GD-2024-118 将作为当前项目的参考基线。</div>
+          <div className="text-label text-text-primary">方案 {plan?.id} 将作为当前项目的参考基线。</div>
           <div className="text-label-sm text-text-secondary">AI 建议：重点重新校核设计压力相关壁厚及连接法兰等级。系统不会自动写入 PLM。</div>
           <Checkbox label="我已阅读 AI 建议与数据依据" defaultChecked />
         </div>
@@ -2048,8 +1657,8 @@ function DataAgent() {
               <span className="flex size-12 items-center justify-center rounded-corner-full bg-brand-secondary text-brand-primary">
                 <FileUp size={22} />
               </span>
-              <span className="text-label text-text-primary">点击上传计算报告</span>
-              <span className="text-video-title text-text-tertiary">PDF · 最大 50MB</span>
+              <span className="text-label text-text-primary">加载示例计算报告</span>
+              <span className="text-video-title text-text-tertiary">HTRI · PDF · 2.4 MB</span>
             </button>
           </div>
           <div className="flex items-center justify-center rounded-corner-lg border border-border-primary bg-surface-bg p-xl text-center text-label-sm text-text-tertiary">
@@ -2153,7 +1762,7 @@ function DataAgent() {
         <div className="rounded-corner-lg border border-border-primary bg-surface-bg p-xl">
           <div className="text-heading text-text-primary">AI 处理状态</div>
           <div className="mt-lg">
-            <Stepper steps={statusSteps} idx={proc.idx < 0 ? 0 : proc.done ? statusSteps.length : proc.idx} />
+            <Stepper steps={statusSteps} idx={proc.idx < 0 ? -1 : proc.done ? statusSteps.length : proc.idx} />
           </div>
         </div>
       </div>
@@ -2211,7 +1820,8 @@ type ImpactNode = {
 function ChangeAgent() {
   const toast = useToast()
   const { nav } = useOutletContext<LayoutCtxType>()
-  const onDone = () => nav('tasks')
+  const navigate=useNavigate()
+  const onDone=()=>navigate('/tasks',{state:{id:'TK-20260821-1036'}})
   const analysisSteps = ['读取工程变更单 EC-20260821-003', '解析变更对象', '关联 BOM', '分析库存', '分析在制品', '分析采购订单', '分析生产计划']
   const [phase, setPhase] = useState<'trigger' | 'result' | 'done'>('trigger')
   const [node, setNode] = useState<string | null>(null)
@@ -2740,7 +2350,7 @@ function CustomerAgent() {
       <Modal
         isOpen={saveOpen}
         onClose={() => setSaveOpen(false)}
-        title="保存客户维护计划"
+        title="保存客户维护计划 · 演示"
         size="small"
         footer={
           <>
@@ -2752,7 +2362,7 @@ function CustomerAgent() {
               iconStart={<Download size={16} />}
               onClick={() => {
                 setSaveOpen(false)
-                toast({ title: '客户维护计划.pdf 已保存', desc: `存储位置：${folder}`, tone: 'success' })
+                toast({ title: '已模拟保存客户维护计划.pdf', desc: `存储位置：${folder}`, tone: 'success' })
               }}
             >
               保存
@@ -2826,7 +2436,7 @@ function BidAgent() {
         icon={FileText}
         name="招投标智能体"
         meta="服务部门：市场营销部 · 数据源：投标知识库 · 知识库：投标模板、资质证照、案例库 · 权限：商务/研发"
-        calls="12"
+        calls={agents[5][2]}
         users="18"
       />
 
@@ -2977,8 +2587,9 @@ function CommAgent() {
   const toast = useToast()
   const [tone, setTone] = useState<'正式' | '简洁'>('正式')
   const [sendOpen, setSendOpen] = useState(false)
-  const [email, setEmail] = useState('')
-  const canSend = /\d/.test(email) && email.includes('@')
+  const [email, setEmail] = useState('michael.chen@example.com')
+  const canSend = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+  const navigate=useNavigate()
 
   return (
     <div className="flex flex-col gap-xl">
@@ -2986,7 +2597,7 @@ function CommAgent() {
         icon={Mail}
         name="客户沟通智能体"
         meta="服务部门：海外事业部 · 数据源：PLM·ERP · 知识库：历史客户邮件、产品参数 · 权限：销售人员"
-        calls="41"
+        calls={agents[6][2]}
         users="24"
       />
 
@@ -3077,8 +2688,9 @@ Michael Chen — East China Gas Group`}
               disabled={!canSend}
               onClick={() => {
                 setSendOpen(false)
-                toast({ title: '已发送至对方邮箱', desc: email, tone: 'success' })
-                setEmail('')
+                sentMails.unshift({...sentMails[0],id:'M-DEMO-'+Date.now(),time:'刚刚',address:email,body:tone==='正式'?commReplyFormal:commReplyBrief})
+                toast({title:'模拟发送完成，回复已归档',desc:email,tone:'success'})
+                navigate('/mailbox')
               }}
             >
               发送
@@ -3088,7 +2700,7 @@ Michael Chen — East China Gas Group`}
       >
         <div className="flex flex-col gap-lg">
           <InputField label="对方邮箱" value={email} onChange={setEmail} placeholder="name@company.com" prefix={<Mail size={16} />} />
-          <div className="text-video-title text-text-tertiary">识别到数字与 @ 后即可发送。</div>
+          <div className="text-video-title text-text-tertiary">仅在本地模拟发送，回复将出现在邮箱管理中。</div>
         </div>
       </Modal>
     </div>
@@ -3344,7 +2956,7 @@ function QualityAgent() {
         icon={Network}
         name="质量追溯智能体"
         meta="服务部门：质量管理部 · 数据源：MES·WMS · 知识库：质量标准、检验规范 · 权限：质量人员"
-        calls="53"
+        calls={agents[7][2]}
         users="27"
       />
 
@@ -4091,7 +3703,7 @@ const taskRows: TaskRow[] = [
     ],
   },
   {
-    id: 'TK-20260821-1024', name: 'SN202608210038 质量追溯', agent: '质量追溯智能体', owner: '陈工', time: '13:42', tone: 'danger', result: '关联异常批次 LOT-0819-07', review: '已冻结',
+    id: 'TK-20260821-1024', name: 'SN202608199999 质量追溯', agent: '质量追溯智能体', owner: '陈工', time: '13:42', tone: 'danger', result: '关联异常批次 LOT-0819-07', review: '已冻结',
     timeline: [
       ['13:42', '检测到检验数据异常', 'start'],
       ['13:42', '追溯批次 LOT-0819-07', 'proc'],
@@ -4129,27 +3741,46 @@ const taskRows: TaskRow[] = [
   },
 ]
 
-function Tasks() {
-  const statusText: Record<TaskTone, string> = { success: '已完成', warning: '待审核', danger: '异常', default: '运行中' }
-  const filters: [string, number][] = [
-    ['全部', 9],
-    ['运行中', 1],
-    ['待审核', 2],
-    ['已完成', 4],
-    ['异常', 1],
-    ['已驳回', 1],
-  ]
-  const [active, setActive] = useState('全部')
-  const [detail, setDetail] = useState<TaskRow | null>(null)
-  // 「异常」筛选含被系统冻结的异常，「已驳回」为人工驳回的方案。
-  const matches = (r: TaskRow) => {
-    if (active === '全部') return true
-    if (active === '已驳回') return r.review.includes('驳回')
-    if (active === '异常') return r.tone === 'danger' && !r.review.includes('驳回')
-    return statusText[r.tone] === active
-  }
-  const filtered = taskRows.filter(matches)
 
+// Additional sample records for the workbench's daily queue
+const samples:[number,string,string][]=[
+ [1,'换热器管板厚度校核','1 项与技术协议不一致'],
+ [4,'江南热电客户续约分析','建议本月回访'],
+ [7,'成品出库批次复核','原料及工序检验合格'],
+ [2,'调压装置部件替换评估','未发现高风险影响'],
+ [0,'换热器壳程结构检索','匹配 4 个历史方案'],
+ [3,'本月产能利用率分析','已生成产线对比报表'],
+ [6,'年度备件采购询价回复','已归档询价回复'],
+ [5,'化工园区设备招标资格检查','资质文件齐全'],
+ [1,'容器设计温度参数同步','已写入 PLM'],
+ [4,'重点客户回款周期分析','已更新客户分级'],
+ [2,'材料清单版本差异核对','已同步差异清单'],
+ [7,'法兰来料检验记录复核','检验合格'],
+ [0,'DN150 阀组历史图纸复用','已生成图纸草稿'],
+ [6,'安装说明与质保条款回复','已生成中文回复'],
+ [3,'各车间在制品数量汇总','已生成在制品分布图'],
+ [1,'管程流量计算书校验','校验通过'],
+ [5,'压缩机项目商务标核查','已确认交付条件'],
+ [0,'储罐支座历史结构筛选','匹配 3 个方案'],
+ [3,'重点项目毛利率趋势分析','已生成趋势图'],
+ [7,'管板焊缝检验记录追溯','未发现异常']
+]
+samples.forEach(([n,name,result],i)=>{
+ const minutes=11*60+28-i*10
+ const time=Math.floor(minutes/60).toString().padStart(2,'0')+':'+String(minutes%60).padStart(2,'0')
+ taskRows.push({id:'TK-20260821-'+(996-i).toString().padStart(4,'0'),agent:agents[n][0],name,owner:'王工',time,tone:i?'success':'warning',review:i?'已确认':'待王工确认',result,
+ timeline:[[time,'发起任务 · '+name,'start'],[time,agents[n][0]+'处理完成','proc'],[time,result,i?'ok':'wait']]})
+})
+const statuses:Record<TaskTone,string>={success:'已完成',warning:'待审核',danger:'异常',default:'运行中'}
+const taskLabel=(r:TaskRow)=>r.review.includes('驳回')?'已驳回':statuses[r.tone]
+function Tasks() {
+ const {state}=useLocation()
+ const [day,limit]=useState(!!state?.today)
+ const pool=day?taskRows.filter(r=>!r.time.includes('昨天')):taskRows
+ const filters:[string,number][]=['全部','运行中','待审核','已完成','异常','已驳回'].map(k=>[k,pool.filter(r=>k==='全部'||taskLabel(r)===k).length])
+ const [active,setActive]=useState(state?.filter||'全部')
+ const [detail,setDetail]=useState<TaskRow|null>(taskRows.find(r=>r.id===state?.id)??null)
+ const filtered=pool.filter(r=>active==='全部'||active===taskLabel(r))
   const dotBg: Record<string, string> = { start: 'bg-text-tertiary', proc: 'bg-brand-primary', ok: 'bg-success', wait: 'bg-warning', err: 'bg-danger' }
   const dotText: Record<string, string> = { start: 'text-text-secondary', proc: 'text-brand-primary', ok: 'text-success', wait: 'text-warning', err: 'text-danger' }
 
@@ -4158,6 +3789,7 @@ function Tasks() {
   return (
     <div className="flex flex-col gap-xl">
       <div className="flex flex-wrap gap-md">
+        <button className="daybtn" onClick={()=>limit(!day)}><CalendarDays size={15}/>{day?'今日任务':'全部日期'}<ChevronDown size={14}/></button>
         {filters.map(([label, count]) => (
           <button
             key={label}
@@ -4171,8 +3803,14 @@ function Tasks() {
           </button>
         ))}
       </div>
-      <div className="overflow-x-auto rounded-corner-lg bg-surface-bg">
-        <div className="min-w-[960px]">
+      <div className="mobile-tasks surface">
+        {filtered.map(r=><button className="tasklink" key={r.id} onClick={()=>setDetail(r)}>
+        <div><b>{r.name}</b><p>{r.agent} · {r.owner} · {r.time}</p></div>
+        <span className={'tag '+r.tone}>{taskLabel(r)}</span></button>)}
+      </div>
+      {!filtered.length&&<p className="text-label-sm text-text-secondary">没有符合条件的任务</p>}
+      <div className="task-table-wrap overflow-x-auto rounded-corner-lg bg-surface-bg">
+        <div className="tasks-table min-w-[960px]">
           <div className={`${cols} gap-lg border-b border-border-primary px-xl py-lg text-video-title text-text-tertiary`}>
             <span>任务编号</span>
             <span>任务名称</span>
@@ -4192,7 +3830,7 @@ function Tasks() {
               <span className="text-text-secondary">{r.owner}</span>
               <span className="text-text-tertiary">{r.time}</span>
               <span>
-                <Status label={statusText[r.tone]} tone={r.tone} />
+                <Status label={taskLabel(r)} tone={r.tone} />
               </span>
               <span className="truncate text-text-secondary">{r.result}</span>
               <span className="truncate">
@@ -4225,7 +3863,7 @@ function Tasks() {
             <div className="rounded-corner-md border border-border-primary bg-bg-faint p-lg">
               <div className="flex items-start justify-between gap-lg">
                 <div className="text-heading text-text-primary">{detail.name}</div>
-                <Status label={statusText[detail.tone]} tone={detail.tone} />
+                <Status label={taskLabel(detail)} tone={detail.tone} />
               </div>
               <div className="mt-md flex flex-wrap gap-x-xl gap-y-xs text-label-sm text-text-secondary">
                 <span>编号 <span className="font-data text-text-primary">{detail.id}</span></span>
@@ -4632,7 +4270,7 @@ function SettingsPage() {
 }
 
 /* ── Router configuration ── */
-const router = createBrowserRouter([
+const router = createHashRouter([
   { path: '/login', element: <ThemeProvider><Login /></ThemeProvider> },
   {
     path: '/',
@@ -4663,4 +4301,27 @@ const router = createBrowserRouter([
 
 export default function App() {
   return <RouterProvider router={router} />
+}
+
+function Drawing({plan,close}:{plan:HistoryPlan|null;close:()=>void}){
+  return <Modal title={plan?.name+' · 图纸预览'} size="large" isOpen={!!plan} onClose={close}>
+    {plan&&<div className="draft-sheet">
+      <svg viewBox="0 0 680 308" fill="none" stroke="#91c3ff" strokeWidth="1.15">
+        <rect x="12" y="12" width="656" height="284" stroke="#6397d5"/>
+        <g transform="translate(44 58)">
+          <path d="M60 35Q0 40 0 96T60 157H332Q392 154 392 96T332 35Z"/>
+          <rect x="51" y="30" width="6" height="132"/><rect x="335" y="30" width="6" height="132"/>
+          {[79,295].map(x=><g transform={'translate('+x+' 0)'} key={x}>
+           <path d="M0 35V8H20V35M-6 8H26V3H-6ZM-4 157V180H25V157ZM-9 180H30V184H-9Z"/>
+          </g>)}
+          <path d="M-12 96H600M502 -8V190" strokeDasharray="16 5 3 5"/>
+          <path d="M57 30V-16M335 30V-16M51 -10H341" stroke="#659cdb" />
+          <circle cx="502" cy="96" r="66"/><circle cx="502" cy="96" r="61"/><circle cx="502" cy="96" r="51"/>
+          {Array.from({length:20},(_,i)=><circle key={i} cx="502" cy="40" r="2.5" transform={'rotate('+i*18+' 502 96)'}/>)}
+          <path d="M587 35V157M574 35H595M574 157H595"/>
+        </g>
+        <g fill="#bcdaff" stroke="none" fontSize="13"><text x="108" y="136">{plan.dn}　/　{plan.pressure}</text>
+        <text x="35" y="279">{plan.id}　 ·　{plan.ver}　 ·　{plan.mat}</text><text x="462" y="279">设备示意图　/　演示用</text></g>
+      </svg></div>}
+  </Modal>
 }
