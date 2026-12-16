@@ -1,6 +1,6 @@
 # 华盛装备制造集团 · 企业 AI 智能化平台
 
-[**在线体验**](https://0chu0.github.io/AI_Enterprise_Demo/)　·　[下载离线演示包](https://github.com/0chu0/AI_Enterprise_Demo/archive/refs/heads/gh-pages.zip)　·　[下载源码](https://github.com/0chu0/AI_Enterprise_Demo/archive/refs/heads/main.zip)
+[**在线体验**](https://0chu0.github.io/AI_Enterprise_Demo/)　·　[下载离线演示包](https://codeload.github.com/0chu0/AI_Enterprise_Demo/zip/refs/heads/gh-pages)　·　[下载源码](https://codeload.github.com/0chu0/AI_Enterprise_Demo/zip/refs/heads/main)
 
 面向装备制造企业的交互原型。工程师可以查找相似图纸、对比设计参数并评估工程变更的影响。业务人员可以查询经营数据、评估客户价值和起草客户回复。
 
